@@ -31,7 +31,7 @@ export interface Conversation {
     unreadCount?: number;
     isPinned?: boolean;
     metadata?: Record<string, any>;
-    channel?: 'widget' | 'zalo';
+    channel?: 'widget' | 'zalo' | 'facebook' | 'telegram' | 'tiktok' | string;
     createdAt: string;
     updatedAt?: string;
 }

@@ -448,6 +448,14 @@ export const adminController = {
         });
     }),
 
+    aiTelemetry: asyncHandler(async (_req: Request, res: Response) => {
+        const telemetry = aiService.getTelemetry();
+        res.json({
+            success: true,
+            data: telemetry,
+        });
+    }),
+
     recentMessages: asyncHandler(async (_req: Request, res: Response) => {
         const msgs = await prisma.message.findMany({
             orderBy: { createdAt: 'desc' },

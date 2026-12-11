@@ -12,6 +12,8 @@ import {
     MessageSquare,
     Settings2,
     Smartphone,
+    Send,
+    Video,
     type LucideIcon,
 } from 'lucide-react';
 import AppLayout from '../../../components/layout/AppLayout';
@@ -23,7 +25,7 @@ type ChannelCard = {
     description: string;
     configureLabel: string;
     configurePath: string;
-    inboxChannel?: 'zalo' | 'facebook' | 'widget';
+    inboxChannel?: 'zalo' | 'facebook' | 'widget' | 'telegram' | 'tiktok';
     icon: LucideIcon;
     color: string;
     softColor: string;
@@ -53,6 +55,30 @@ const CHANNELS: ChannelCard[] = [
         icon: MessageSquare,
         color: '#1877f2',
         softColor: '#edf5ff',
+    },
+    {
+        key: 'telegram',
+        title: 'Telegram Bot',
+        category: 'Kênh nhắn tin',
+        description: 'Kết nối Telegram Bot qua Token để nhận tin nhắn khách hàng và tư vấn trực tiếp từ Inbox CSKH.',
+        configureLabel: 'Quản lý Bot',
+        configurePath: '/settings?tab=telegram',
+        inboxChannel: 'telegram',
+        icon: Send,
+        color: '#229ed9',
+        softColor: '#e8f6fc',
+    },
+    {
+        key: 'tiktok',
+        title: 'TikTok Direct Messages',
+        category: 'Kênh nhắn tin',
+        description: 'Đấu nối Extension Bridge với tiktok.com/messages để AI tự động tư vấn và chốt đơn 24/7.',
+        configureLabel: 'Quản lý TikTok',
+        configurePath: '/settings?tab=tiktok',
+        inboxChannel: 'tiktok',
+        icon: Video,
+        color: '#ff0050',
+        softColor: '#ffeef2',
     },
     {
         key: 'widget',
@@ -134,7 +160,7 @@ export default function WorkspaceChannelsPage() {
 
                 <section className="channels-summary" aria-label="Nguyên tắc vận hành kênh">
                     <div><strong>01</strong><span>Inbox hợp nhất</span></div>
-                    <div><strong>05</strong><span>Loại kết nối</span></div>
+                    <div><strong>06</strong><span>Loại kết nối</span></div>
                     <div><strong>0</strong><span>Inbox trùng lặp</span></div>
                 </section>
 

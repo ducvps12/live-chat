@@ -1,10 +1,11 @@
 import Head from 'next/head';
 import { useRouter } from 'next/router';
 import { useEffect, useState, useRef, useCallback, useMemo, Fragment } from 'react';
-import { Input, Badge, Spin, Empty, Tag, Button, message, Tooltip, Popover, Select, DatePicker, Form, Modal, Checkbox, Progress, Dropdown, ColorPicker } from 'antd';
+import { Input, Badge, Spin, Empty, Tag, Button, message, Tooltip, Popover, Select, DatePicker, Form, Modal, Checkbox, Progress, Dropdown, ColorPicker, Drawer } from 'antd';
 import {
     Search, Send, Paperclip, ArrowLeft, X as XIcon, Smile,
-    MessageSquare, Clock, User, Image as ImageIcon, RotateCw, Filter, Check, CheckCheck, UserCheck, UserX, Users, Zap, Reply, Edit2, Trash2, Globe, Forward, Bookmark, Plus, Settings, ChevronDown, Copy, Megaphone, MoreHorizontal, BookOpen
+    MessageSquare, Clock, User, Image as ImageIcon, RotateCw, Filter, Check, CheckCheck, UserCheck, UserX, Users, Zap, Reply, Edit2, Trash2, Globe, Forward, Bookmark, Plus, Settings, ChevronDown, Copy, Megaphone, MoreHorizontal, BookOpen,
+    Info, Phone, SlidersHorizontal, FileText, ChevronRight, RotateCcw, Video, PanelRight, ThumbsUp, UserPlus, Crop, Type, CheckSquare
 } from 'lucide-react';
 import { useGetMe } from '../../../domains/auth/auth.hooks';
 import { httpClient } from '../../../lib/http/client';
@@ -33,17 +34,44 @@ interface MacroItem {
 // ── Normalizers (API may return `id` instead of `_id` after MySQL migration) ──
 function normalizeConv(c: any): Conversation {
     if (c && !c._id && c.id) c._id = c.id;
+    if (c && typeof c.metadata === 'string') {
+        try { c.metadata = JSON.parse(c.metadata); } catch { /* silent */ }
+    }
+    if (c && typeof c.visitorInfo === 'string') {
+        try { c.visitorInfo = JSON.parse(c.visitorInfo); } catch { /* silent */ }
+    }
     return c;
 }
+
+function formatSnippet(snippet: string): string {
+    if (!snippet) return '';
+    if (
+        snippet === '🎭 Sticker' ||
+        snippet === '[Media/Sticker]' ||
+        snippet.includes('[Sticker:') ||
+        snippet.includes('&#x2F;Sticker]')
+    ) {
+        return '🎭 Nhãn dán';
+    }
+    return snippet;
+}
+
 function normalizeMsg(m: any): Message {
-    if (m && !m._id && m.id) m._id = m.id;
+    if (!m) return m;
+    if (!m._id && m.id) m._id = m.id;
+    if (!m.id && m._id) m.id = m._id;
+    if (!m._id) m._id = '';
     // Build sender object from Prisma flat fields if missing
-    if (m && !m.sender) {
+    if (!m.sender) {
         if (m.senderType) {
             m.sender = { type: m.senderType, id: m.senderId || '', name: m.senderName || '' };
         } else {
             m.sender = { type: 'system', id: '', name: 'System' };
         }
+    }
+    // Safely parse attachments if string
+    if (typeof m.attachments === 'string') {
+        try { m.attachments = JSON.parse(m.attachments); } catch { m.attachments = []; }
     }
     // Build replyTo object from Prisma flat fields if missing
     if (m && !m.replyTo && m.replyToMessageId) {
@@ -82,7 +110,7 @@ function normalizeMsg(m: any): Message {
     // Detect sticker by content pattern [Sticker:id:cateId:type] (also handles HTML-encoded slashes)
     if (m && !m.stickerUrl && m.content) {
         const decoded = m.content.replace(/&amp;/g, '&').replace(/&#x2F;/g, '/').replace(/&lt;/g, '<').replace(/&gt;/g, '>');
-        const match = decoded.match(/^\[Sticker:(\d+):(\d+):(\d+)\]$/);
+        const match = decoded.match(/\[Sticker:(\d+):(\d+):(\d+)\]/);
         if (match) {
             m.stickerUrl = `https://zalo-api.zadn.vn/api/emoticon/sticker/webpc?eid=${match[1]}&size=240`;
         }
@@ -140,15 +168,47 @@ function getFacebookPageName(
 const URL_REGEX = /https?:\/\/[^\s<>"{}|\\^`\[\]]+/gi;
 
 function isImageUrl(url: string): boolean {
+    if (!url) return false;
+    // Base64 data URL & blob URL
+    if (url.startsWith('data:image/') || url.startsWith('blob:')) return true;
     // Standard image extensions
     if (/\.(jpg|jpeg|png|gif|webp|bmp|svg)(\?.*)?$/i.test(url)) return true;
-    // Zalo CDN image patterns: photo-*.zadn.vn, photo-*.zdn.vn  
+    // Zalo CDN image patterns: photo-*.zadn.vn, photo-*.zdn.vn, f*.zpc.zdn.vn
     if (/photo[\w-]*\.(zadn|zdn)\.vn\//i.test(url)) return true;
+    if (/(f\d+-zpc|zpc)\.(zadn|zdn)\.vn\//i.test(url)) return true;
     // Zalo image hosting: zalo-api.zadn.vn with sticker/emoticon (not for text content)
     if (/zalo-api\.zadn\.vn\/api\/emoticon/i.test(url)) return true;
     // Other common image CDNs
     if (/\/(img|image|photo|thumb|media)\//i.test(url) && /\.(zadn|zdn)\.vn/i.test(url)) return true;
     return false;
+}
+
+function openImagePreview(src: string) {
+    if (!src) return;
+    if (src.startsWith('data:')) {
+        const w = window.open('');
+        if (w) {
+            w.document.write(`
+                <!DOCTYPE html>
+                <html>
+                <head>
+                    <title>Xem hình ảnh</title>
+                    <meta name="viewport" content="width=device-width, initial-scale=1">
+                    <style>
+                        body { margin: 0; background: #0b0f19; display: flex; align-items: center; justify-content: center; min-height: 100vh; }
+                        img { max-width: 95vw; max-height: 95vh; object-fit: contain; border-radius: 8px; box-shadow: 0 4px 24px rgba(0,0,0,0.5); }
+                    </style>
+                </head>
+                <body>
+                    <img src="${src}" alt="Preview" />
+                </body>
+                </html>
+            `);
+            w.document.close();
+        }
+    } else {
+        window.open(src, '_blank');
+    }
 }
 
 /** Decode common HTML entities that Zalo sometimes injects */
@@ -173,7 +233,9 @@ function renderMessageContent(content: string, isAgent: boolean, hasAttachments:
             <img
                 src={stickerUrl}
                 alt="Sticker"
-                style={{ maxWidth: 200, maxHeight: 200, display: 'block', objectFit: 'contain' }}
+                referrerPolicy="no-referrer"
+                crossOrigin="anonymous"
+                style={{ maxWidth: 180, maxHeight: 180, display: 'block', objectFit: 'contain' }}
                 onError={(e) => {
                     const target = e.target as HTMLImageElement;
                     const retries = parseInt(target.dataset.retried || '0');
@@ -189,13 +251,19 @@ function renderMessageContent(content: string, isAgent: boolean, hasAttachments:
                         target.dataset.retried = '3';
                         target.src = `https://zalo-api.zadn.vn/api/emoticon/sticker?eid=${eid[1]}&size=240`;
                     } else {
-                        // All CDN attempts failed — show emoji fallback
+                        // All CDN attempts failed — show elegant sticker badge fallback
                         const parent = target.parentElement;
                         if (parent) {
                             const fallback = document.createElement('div');
-                            fallback.textContent = '🎭';
-                            fallback.style.fontSize = '48px';
-                            fallback.style.lineHeight = '1';
+                            fallback.style.display = 'inline-flex';
+                            fallback.style.alignItems = 'center';
+                            fallback.style.gap = '6px';
+                            fallback.style.padding = '6px 12px';
+                            fallback.style.borderRadius = '10px';
+                            fallback.style.background = isAgent ? 'rgba(255,255,255,0.18)' : '#f1f5f9';
+                            fallback.style.border = isAgent ? '1px solid rgba(255,255,255,0.25)' : '1px solid #e2e8f0';
+                            fallback.style.color = isAgent ? '#fff' : '#475569';
+                            fallback.innerHTML = '<span style="font-size: 20px; line-height: 1;">🎭</span><span style="font-size: 12px; font-weight: 500;">Nhãn dán Zalo</span>';
                             parent.insertBefore(fallback, target);
                         }
                         target.style.display = 'none';
@@ -211,7 +279,7 @@ function renderMessageContent(content: string, isAgent: boolean, hasAttachments:
     const decodedForMatch = decodeHTMLEntities(content);
 
     // ── Detect sticker pattern: [Sticker:id:cateId:type] ──
-    const stickerMatch = decodedForMatch.match(/^\[Sticker:(\d+):(\d+):(\d+)\]$/);
+    const stickerMatch = decodedForMatch.match(/\[Sticker:(\d+):(\d+):(\d+)\]/);
     if (stickerMatch) {
         const stickerId = stickerMatch[1];
         const urls = [
@@ -223,22 +291,29 @@ function renderMessageContent(content: string, isAgent: boolean, hasAttachments:
             <img
                 src={urls[0]}
                 alt="Sticker"
-                style={{ maxWidth: 200, maxHeight: 200, display: 'block', objectFit: 'contain' }}
+                referrerPolicy="no-referrer"
+                crossOrigin="anonymous"
+                style={{ maxWidth: 180, maxHeight: 180, display: 'block', objectFit: 'contain' }}
                 onError={(e) => {
                     const target = e.target as HTMLImageElement;
-                    const retried = parseInt(target.dataset.retried || '0');
-                    if (retried < urls.length - 1) {
-                        target.dataset.retried = String(retried + 1);
-                        target.src = urls[retried + 1];
+                    const retries = parseInt(target.dataset.retried || '0');
+                    if (retries < urls.length - 1) {
+                        target.dataset.retried = String(retries + 1);
+                        target.src = urls[retries + 1];
                     } else {
                         target.style.display = 'none';
-                        // Show emoji fallback
                         const parent = target.parentElement;
                         if (parent) {
                             const fallback = document.createElement('div');
-                            fallback.textContent = '🎭';
-                            fallback.style.fontSize = '48px';
-                            fallback.style.lineHeight = '1';
+                            fallback.style.display = 'inline-flex';
+                            fallback.style.alignItems = 'center';
+                            fallback.style.gap = '6px';
+                            fallback.style.padding = '6px 12px';
+                            fallback.style.borderRadius = '10px';
+                            fallback.style.background = isAgent ? 'rgba(255,255,255,0.18)' : '#f1f5f9';
+                            fallback.style.border = isAgent ? '1px solid rgba(255,255,255,0.25)' : '1px solid #e2e8f0';
+                            fallback.style.color = isAgent ? '#fff' : '#475569';
+                            fallback.innerHTML = '<span style="font-size: 20px; line-height: 1;">🎭</span><span style="font-size: 12px; font-weight: 500;">Nhãn dán Zalo</span>';
                             parent.insertBefore(fallback, target);
                         }
                     }
@@ -247,13 +322,126 @@ function renderMessageContent(content: string, isAgent: boolean, hasAttachments:
         );
     }
 
-    // ── Detect sticker text placeholder ("🎭 Sticker") and render as emoji ──
+    // ── Detect sticker text placeholder ("🎭 Sticker") and render as styled badge ──
     if (decodedForMatch === '🎭 Sticker' || decodedForMatch === '[Media/Sticker]') {
-        return <div style={{ fontSize: 48, lineHeight: 1, opacity: 0.6 }}>🎭</div>;
+        return (
+            <div style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 6,
+                padding: '4px 10px',
+                borderRadius: 8,
+                background: isAgent ? 'rgba(255,255,255,0.18)' : '#f1f5f9',
+                border: isAgent ? '1px solid rgba(255,255,255,0.25)' : '1px solid #e2e8f0',
+                color: isAgent ? '#fff' : '#475569',
+            }}>
+                <span style={{ fontSize: 20, lineHeight: 1 }}>🎭</span>
+                <span style={{ fontSize: 13, fontWeight: 500 }}>Nhãn dán Zalo</span>
+            </div>
+        );
     }
 
     // First decode HTML entities
     const decoded = decodeHTMLEntities(content);
+
+    // ── Detect Zalo Contact Card / QR JSON (e.g. {"phone":"0914659183","qrCodeUrl":"..."}) ──
+    const cardMatch = decoded.match(/\{[\s\S]*?"phone"\s*:\s*"([^"]+)"[\s\S]*?\}/);
+    if (cardMatch) {
+        try {
+            const parsed = JSON.parse(cardMatch[0]);
+            const rawPrefix = decoded.substring(0, cardMatch.index).trim();
+            const contactName = rawPrefix.replace(/^(Zalo\s*Image|Danh\s*thiếp)/i, '').trim() || 'Danh thiếp Zalo';
+            const phone = parsed.phone || cardMatch[1];
+            const qrUrl = parsed.qrCodeUrl;
+            return (
+                <div style={{
+                    padding: '12px 14px',
+                    borderRadius: 14,
+                    background: isAgent ? 'rgba(255,255,255,0.18)' : '#ffffff',
+                    border: isAgent ? '1px solid rgba(255,255,255,0.3)' : '1px solid #e2e8f0',
+                    color: isAgent ? '#ffffff' : '#1e293b',
+                    minWidth: 230,
+                    maxWidth: 290,
+                    boxShadow: '0 4px 12px rgba(0,0,0,0.06)',
+                }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 9, marginBottom: 10 }}>
+                        <div style={{
+                            width: 38, height: 38, borderRadius: 12,
+                            background: isAgent ? 'rgba(255,255,255,0.25)' : '#0068ff',
+                            color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center',
+                            fontSize: 18, flexShrink: 0
+                        }}>
+                            👤
+                        </div>
+                        <div style={{ minWidth: 0, flex: 1 }}>
+                            <div style={{ fontWeight: 750, fontSize: 13.5, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                {contactName}
+                            </div>
+                            <div style={{ fontSize: 11, opacity: 0.85, marginTop: 1 }}>
+                                Danh thiếp liên hệ Zalo
+                            </div>
+                        </div>
+                    </div>
+
+                    <div style={{
+                        padding: '9px 12px',
+                        borderRadius: 10,
+                        background: isAgent ? 'rgba(0,0,0,0.12)' : '#f8fafc',
+                        border: isAgent ? 'none' : '1px solid #edf2f7',
+                        display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+                        marginBottom: 10, gap: 8
+                    }}>
+                        <div style={{ fontWeight: 800, fontSize: 14.5, letterSpacing: 0.5, color: isAgent ? '#fff' : '#0f172a' }}>
+                            {phone}
+                        </div>
+                        <button
+                            type="button"
+                            onClick={(e) => {
+                                e.stopPropagation();
+                                navigator.clipboard.writeText(phone);
+                                message.success('Đã sao chép SĐT: ' + phone);
+                            }}
+                            style={{
+                                border: 'none', background: isAgent ? 'rgba(255,255,255,0.25)' : '#e2e8f0',
+                                color: isAgent ? '#fff' : '#334155', borderRadius: 7,
+                                padding: '4px 9px', fontSize: 11, fontWeight: 700, cursor: 'pointer',
+                                display: 'inline-flex', alignItems: 'center', gap: 4
+                            }}
+                        >
+                            Sao chép
+                        </button>
+                    </div>
+
+                    {qrUrl && (
+                        <div style={{ textAlign: 'center', marginBottom: 10 }}>
+                            <img
+                                src={qrUrl}
+                                alt="QR Code"
+                                style={{ width: 130, height: 130, borderRadius: 8, objectFit: 'contain', background: '#fff', padding: 4, display: 'inline-block', border: '1px solid #e2e8f0', cursor: 'pointer' }}
+                                onClick={() => window.open(qrUrl, '_blank')}
+                            />
+                        </div>
+                    )}
+
+                    <a
+                        href={`tel:${phone}`}
+                        style={{
+                            display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6,
+                            width: '100%', padding: '8px 0', borderRadius: 9,
+                            background: isAgent ? '#ffffff' : '#0068ff',
+                            color: isAgent ? '#0068ff' : '#ffffff',
+                            fontWeight: 750, fontSize: 12.5, textDecoration: 'none',
+                            boxShadow: '0 2px 6px rgba(0,0,0,0.08)'
+                        }}
+                    >
+                        📞 Gọi điện ngay
+                    </a>
+                </div>
+            );
+        } catch {
+            // fall through
+        }
+    }
 
     // Find all URLs (images + regular links)
     const parts: Array<{ type: 'text' | 'image' | 'link'; value: string }> = [];
@@ -377,8 +565,11 @@ export default function InboxPage() {
     const [serverInboxSummary, setServerInboxSummary] = useState({ total: 0, unread: 0, open: 0 });
     const [loadingMoreConvs, setLoadingMoreConvs] = useState(false);
     const [selectedConvId, setSelectedConvId] = useState<string | null>(null);
+    const [showRightSidebar, setShowRightSidebar] = useState(true);
     const [messages, setMessages] = useState<Message[]>([]);
     const [loadingMsgs, setLoadingMsgs] = useState(false);
+    // Instant message cache for 0ms transition between conversations
+    const messagesCacheRef = useRef<Map<string, { items: Message[]; hasMore: boolean; page: number }>>(new Map());
     const [hasInputText, setHasInputText] = useState(false);
     // Helper to set the input value without triggering a full re-render
     const setInputValue = useCallback((val: string) => {
@@ -406,6 +597,15 @@ export default function InboxPage() {
     const [lastRealtimeEvent, setLastRealtimeEvent] = useState('Đang khởi tạo realtime');
     const [aiRuntimeMeta, setAiRuntimeMeta] = useState<{ enabled: boolean; provider?: string; model?: string; baseUrl?: string }>({ enabled: false });
 
+    // ── Mobile UX states ──
+    const [showMobileProfileDrawer, setShowMobileProfileDrawer] = useState(false);
+    const [showMobileFilterDrawer, setShowMobileFilterDrawer] = useState(false);
+    const [showMobileMacroSheet, setShowMobileMacroSheet] = useState(false);
+    const [showMobileSearchBar, setShowMobileSearchBar] = useState(false);
+    const [isInternalNoteMode, setIsInternalNoteMode] = useState(false);
+    const [internalNoteDraft, setInternalNoteDraft] = useState('');
+    const [mobileCopilotExpanded, setMobileCopilotExpanded] = useState(false);
+
     const handleChannelFilterChange = useCallback((channel: string) => {
         setFilterChannel(channel);
 
@@ -422,7 +622,7 @@ export default function InboxPage() {
 
     useEffect(() => {
         const channel = router.query.channel;
-        const validChannel = channel === 'zalo' || channel === 'facebook' || channel === 'widget' || channel === 'email';
+        const validChannel = channel === 'zalo' || channel === 'facebook' || channel === 'widget' || channel === 'email' || channel === 'tiktok' || channel === 'telegram';
         setFilterChannel(validChannel ? channel : 'all');
     }, [router.query.channel]);
 
@@ -725,7 +925,10 @@ export default function InboxPage() {
 
     // ── Fetch messages for selected conversation ──
     const fetchMessages = useCallback(async (convId: string, jumpToMessageId?: string) => {
-        setLoadingMsgs(true);
+        const cached = messagesCacheRef.current.get(convId);
+        if (!cached || jumpToMessageId) {
+            setLoadingMsgs(true);
+        }
         let targetLimit = 30;
         let targetPageNum = 1;
 
@@ -747,9 +950,13 @@ export default function InboxPage() {
                 const items = res.data.data.items || [];
                 const total = res.data.data.total || 0;
                 const normalizedMsgs = normalizeMsgs(items);
+                const hasMore = items.length < total;
                 setMessages(normalizedMsgs);
                 setMsgPage(targetPageNum);
-                setHasMoreMsgs(items.length < total);
+                setHasMoreMsgs(hasMore);
+
+                // Save to instant memory cache
+                messagesCacheRef.current.set(convId, { items: normalizedMsgs, hasMore, page: targetPageNum });
 
                 // Load reactions from message data (persisted in DB)
                 const reactionsMap: Record<string, Record<string, string[]>> = {};
@@ -820,6 +1027,19 @@ export default function InboxPage() {
         setAiTyping(prev => prev?.conversationId === selectedConvId ? prev : null);
         if (selectedConvId) {
             const jumpToMsgId = router.query.messageId as string;
+
+            // Instant render from cache (0ms delay)
+            const cached = messagesCacheRef.current.get(selectedConvId);
+            if (cached && !jumpToMsgId) {
+                setMessages(cached.items);
+                setHasMoreMsgs(cached.hasMore);
+                setMsgPage(cached.page);
+                setLoadingMsgs(false);
+            } else {
+                setMessages([]);
+                setLoadingMsgs(true);
+            }
+
             fetchMessages(selectedConvId, jumpToMsgId);
 
             // Clean up the URL after jumping so clicking other convs doesn't jump
@@ -841,8 +1061,10 @@ export default function InboxPage() {
             );
             requestAnimationFrame(() => {
                 if (convListRef.current) convListRef.current.scrollTop = scrollPos;
-                // Auto-focus chat input when conversation is selected
-                chatInputRef.current?.focus();
+                // Only auto-focus chat input on desktop; avoid mobile keyboard jitter
+                if (typeof window !== 'undefined' && window.innerWidth > 900) {
+                    chatInputRef.current?.focus();
+                }
             });
         } else {
             setMessages([]);
@@ -1418,6 +1640,21 @@ export default function InboxPage() {
         const currentText = getInputValue();
         if (!currentText.trim() || !selectedConvId || !workspaceId || sending) return;
         const text = currentText.trim();
+        if (isInternalNoteMode) {
+            setInputValue('');
+            try {
+                await addInternalNote.mutateAsync({
+                    workspaceId: workspaceId as string,
+                    conversationId: selectedConvId,
+                    content: text,
+                });
+                message.success('Đã thêm ghi chú nội bộ');
+                setIsInternalNoteMode(false);
+            } catch {
+                message.error('Lỗi khi thêm ghi chú nội bộ');
+            }
+            return;
+        }
         setInputValue('');
         const replyContext = replyingTo ? {
             messageId: replyingTo._id,
@@ -1466,8 +1703,9 @@ export default function InboxPage() {
                 { content: text, type: 'text', clientMessageId, replyTo: replyContext }
             );
             if (res.data?.success) {
+                const normalized = normalizeMsg(res.data.data);
                 setMessages((prev) =>
-                    prev.map((m) => m._id === tempMsg._id ? res.data.data : m)
+                    prev.map((m) => m._id === tempMsg._id ? normalized : m)
                 );
             }
         } catch {
@@ -1499,8 +1737,9 @@ export default function InboxPage() {
                 payload
             );
             if (res.data?.success) {
+                const normalized = normalizeMsg(res.data.data);
                 setMessages((prev) =>
-                    prev.map((m) => m._id === msg._id ? res.data.data : m)
+                    prev.map((m) => m._id === msg._id ? normalized : m)
                 );
             }
         } catch {
@@ -1522,19 +1761,24 @@ export default function InboxPage() {
     }, [workspaceId, selectedConvId]);
 
     // ── Send file/image ──
-    const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-        const file = e.target.files?.[0];
+    const sendFile = (file: File) => {
         if (!file || !selectedConvId || !workspaceId) return;
 
         const reader = new FileReader();
         reader.onload = async (ev) => {
             const b64 = ev.target?.result as string;
             const msgType = file.type.startsWith('image/') ? 'image' : 'file';
-            const attachment = { data: b64, filename: file.name, mimeType: file.type, size: file.size };
+            const attachment = {
+                data: b64,
+                filename: file.name || (msgType === 'image' ? 'image.png' : 'file'),
+                mimeType: file.type || (msgType === 'image' ? 'image/png' : 'application/octet-stream'),
+                size: file.size,
+            };
 
+            const tempId = 'tmp_' + Date.now();
             const tempMsg: Message = {
-                _id: 'tmp_' + Date.now(),
-                conversationId: selectedConvId!,
+                _id: tempId,
+                conversationId: selectedConvId,
                 sender: { type: 'agent', id: me?.user?.id || '', name: me?.user?.name || 'Agent' },
                 content: '',
                 type: msgType as any,
@@ -1542,6 +1786,7 @@ export default function InboxPage() {
                 createdAt: new Date().toISOString(),
             };
             setMessages((prev) => [...prev, tempMsg]);
+            scrollToBottom('smooth');
 
             try {
                 const clientMessageId = crypto.randomUUID();
@@ -1550,17 +1795,25 @@ export default function InboxPage() {
                     { content: '', type: msgType, attachments: [attachment], clientMessageId }
                 );
                 if (res.data?.success) {
+                    const normalized = normalizeMsg(res.data.data);
                     setMessages((prev) =>
-                        prev.map((m) => m._id === tempMsg._id ? res.data.data : m)
+                        prev.map((m) => m._id === tempId ? normalized : m)
                     );
+                    scrollToBottom('smooth');
                 }
-            } catch {
-                message.error('Gửi file thất bại');
-                setMessages((prev) => prev.map((m) => m._id === tempMsg._id ? { ...m, status: 'error' } : m));
+            } catch (err: any) {
+                console.error('[Inbox] Gửi file/ảnh thất bại:', err);
+                message.error('Gửi file/ảnh thất bại');
+                setMessages((prev) => prev.map((m) => m._id === tempId ? { ...m, status: 'error' } : m));
             }
         };
         reader.readAsDataURL(file);
-        e.target.value = ''; // Reset
+    };
+
+    const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+        const file = e.target.files?.[0];
+        if (e.target) e.target.value = ''; // Reset input so same file can be selected again
+        if (file) sendFile(file);
     };
 
     // ── Close conversation ──
@@ -1719,7 +1972,7 @@ export default function InboxPage() {
             const res = await httpClient.patch(`/conversations/workspace/${workspaceId}/${selectedConvIdRef.current}/messages/${msgId}`, {
                 content: editingContent
             });
-            setMessages(prev => prev.map(m => m._id === msgId ? res.data?.data || m : m));
+            setMessages(prev => prev.map(m => m._id === msgId ? (res.data?.data ? normalizeMsg(res.data.data) : m) : m));
             setEditingMessageId(null);
             setEditingContent('');
         } catch (err: any) {
@@ -2102,30 +2355,49 @@ export default function InboxPage() {
         <AppLayout hideHeader={true} hideMobileNav={Boolean(selectedConvId)}>
             <Head>
                 <title>Inbox | NemarkChat</title>
+                <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
             </Head>
 
             <style>{`
-                /* Desktop styling */
+                /* ── Desktop View Styling ── */
                 @media (min-width: 901px) {
                     .inbox-sidebar { display: flex !important; flex-direction: column; width: 340px !important; min-width: 320px !important; }
                     .inbox-chat-panel { display: flex !important; flex-direction: column; flex: 1 !important; }
                     .mobile-back-btn { display: none !important; }
+                    .mobile-profile-btn { display: none !important; }
+                    .mobile-only-inline { display: none !important; }
+                    .inbox-desktop-filters { display: block !important; }
+                    .inbox-mobile-topbar { display: none !important; }
+                    .msg-row:hover .msg-actions { opacity: 1 !important; }
                 }
 
-                /* Mobile UX Responsive Overrides */
+                @media (max-width: 1100px) and (min-width: 901px) {
+                    .visitor-profile-sidebar { width: 280px !important; }
+                }
+
+                /* ── Mobile View Styling (<= 900px) ── */
                 @media (max-width: 900px) {
                     .enterprise-main {
                         padding-bottom: 0 !important;
                     }
                     .inbox-workbench {
+                        height: 100% !important;
                         height: 100dvh !important;
-                        height: calc(100vh) !important;
+                        max-height: 100dvh !important;
                         width: 100% !important;
                         position: relative !important;
                         overflow: hidden !important;
                     }
 
-                    /* 1. When NO conversation is selected (Conversation List View) */
+                    /* Hide desktop filters on mobile, show streamlined mobile topbar */
+                    .inbox-desktop-filters { display: none !important; }
+                    .inbox-mobile-topbar { display: block !important; }
+                    .mobile-profile-btn { display: inline-flex !important; }
+                    .mobile-back-btn { display: inline-flex !important; }
+                    .mobile-only-inline { display: inline-block !important; }
+                    .visitor-profile-sidebar { display: none !important; }
+
+                    /* 1. When NO conversation is selected (Mobile Conversation List) */
                     .inbox-sidebar:not(.conv-selected) {
                         width: 100% !important;
                         min-width: 100% !important;
@@ -2133,15 +2405,15 @@ export default function InboxPage() {
                         display: flex !important;
                         flex-direction: column !important;
                         height: calc(100dvh - 72px) !important;
-                        height: calc(100vh - 72px) !important;
                         overflow-y: auto !important;
                         border-right: none !important;
+                        padding-bottom: 20px !important;
                     }
                     .inbox-chat-panel:not(.conv-selected) {
                         display: none !important;
                     }
 
-                    /* 2. When A conversation IS selected (Chat Detail View) */
+                    /* 2. When conversation IS selected (Mobile Chat Detail Fullscreen) */
                     .inbox-sidebar.conv-selected {
                         display: none !important;
                     }
@@ -2151,8 +2423,9 @@ export default function InboxPage() {
                         width: 100% !important;
                         min-width: 100% !important;
                         max-width: 100% !important;
+                        height: 100% !important;
                         height: 100dvh !important;
-                        height: 100vh !important;
+                        max-height: 100dvh !important;
                         position: fixed !important;
                         top: 0 !important;
                         left: 0 !important;
@@ -2160,47 +2433,109 @@ export default function InboxPage() {
                         bottom: 0 !important;
                         z-index: 999 !important;
                         background: #ffffff !important;
+                        overflow: hidden !important;
                     }
 
-                    /* Hide app mobile bottom nav bar when inside a conversation chat detail */
+                    /* Hide bottom nav bar on mobile chat view */
                     body:has(.inbox-chat-panel.conv-selected) .app-mobile-bottom-nav,
                     .inbox-workbench:has(.inbox-chat-panel.conv-selected) ~ .app-mobile-bottom-nav {
                         display: none !important;
                     }
 
-                    /* Sticky Top Chat Header on Mobile */
                     .inbox-chat-header {
                         position: sticky !important;
                         top: 0 !important;
                         z-index: 20 !important;
-                        background: #ffffff !important;
+                        background: rgba(255, 255, 255, 0.98) !important;
+                        backdrop-filter: blur(12px) !important;
                         padding: 8px 12px !important;
-                        min-height: 52px !important;
+                        min-height: 54px !important;
                         border-bottom: 1px solid #e5e7eb !important;
-                        box-shadow: 0 1px 3px rgba(0,0,0,0.05) !important;
+                        box-shadow: 0 1px 3px rgba(0,0,0,0.04) !important;
                     }
 
                     .mobile-back-btn {
                         display: inline-flex !important;
                         align-items: center !important;
                         justify-content: center !important;
-                        width: 36px !important;
-                        height: 36px !important;
-                        border-radius: 10px !important;
-                        background: #f1f5f9 !important;
-                        color: #334155 !important;
-                        border: 1px solid #cbd5e1 !important;
+                        width: 32px !important;
+                        height: 32px !important;
+                        border-radius: 8px !important;
+                        background: transparent !important;
+                        color: #1e293b !important;
+                        border: none !important;
                         flex-shrink: 0 !important;
+                        cursor: pointer !important;
+                    }
+                    .conv-item-card {
+                        -webkit-tap-highlight-color: rgba(99, 102, 241, 0.08) !important;
+                        transition: background-color 0.1s ease, transform 0.08s ease !important;
+                        user-select: none !important;
+                    }
+                    .conv-item-card:active {
+                        background-color: #f1f5f9 !important;
+                        transform: scale(0.99) !important;
+                    }
+                    @keyframes mobileChatPanelSlideIn {
+                        from {
+                            opacity: 0.92;
+                            transform: translateX(18px);
+                        }
+                        to {
+                            opacity: 1;
+                            transform: translateX(0);
+                        }
+                    }
+                    .inbox-chat-panel.conv-selected {
+                        animation: mobileChatPanelSlideIn 0.16s cubic-bezier(0.16, 1, 0.3, 1) forwards !important;
+                        will-change: transform, opacity !important;
+                    }
+                    @keyframes msgSkeletonPulse {
+                        0%, 100% { opacity: 0.45; }
+                        50% { opacity: 0.95; }
+                    }
+                    .msg-skeleton-pulse {
+                        animation: msgSkeletonPulse 1.2s infinite ease-in-out !important;
                     }
 
-                    /* Floating Input Bar on Mobile */
+                    .mobile-profile-btn {
+                        display: inline-flex !important;
+                        align-items: center !important;
+                        justify-content: center !important;
+                        width: 34px !important;
+                        height: 34px !important;
+                        border-radius: 8px !important;
+                        background: #eef2ff !important;
+                        color: #4f46e5 !important;
+                        border: 1px solid #c7d2fe !important;
+                        flex-shrink: 0 !important;
+                        cursor: pointer !important;
+                    }
+
                     .inbox-chat-panel.conv-selected .inbox-composer-shell {
-                        position: sticky !important;
-                        bottom: 0 !important;
-                        z-index: 20 !important;
+                        position: relative !important;
+                        flex-shrink: 0 !important;
+                        z-index: 30 !important;
                         background: #ffffff !important;
-                        padding: 8px 10px max(8px, env(safe-area-inset-bottom)) !important;
+                        padding: 8px 10px calc(8px + env(safe-area-inset-bottom, 0px)) !important;
                         border-top: 1px solid #e2e8f0 !important;
+                        box-shadow: 0 -2px 10px rgba(0,0,0,0.05) !important;
+                    }
+
+                    .inbox-messages-area {
+                        padding: 12px 10px 16px !important;
+                        background: #eef0f3 !important;
+                    }
+
+                    .inbox-ai-copilot-bar {
+                        margin: 0 6px !important;
+                        padding: 6px 10px !important;
+                        min-height: 48px !important;
+                        gap: 6px !important;
+                    }
+                    .inbox-ai-copilot-chip,
+                    .inbox-ai-config-button {
+                        display: none !important;
                     }
                 }
 
@@ -2221,6 +2556,394 @@ export default function InboxPage() {
                 <div style={styles.sidebar}
                     className={`inbox-sidebar${selectedConvId ? ' conv-selected' : ''}`}
                 >
+                    {/* ── Mobile Topbar ── */}
+                    <div className="inbox-mobile-topbar" style={{ background: '#fff', borderBottom: '1px solid #f1f5f9' }}>
+                        {/* Header row */}
+                        <div style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            padding: '10px 12px 6px',
+                            minHeight: 48,
+                        }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                                <Button
+                                    type="text"
+                                    icon={<ArrowLeft size={18} />}
+                                    onClick={() => router.push(`/workspace/${workspaceId}`)}
+                                    style={{ padding: '4px 6px', height: 32, width: 32, borderRadius: 8 }}
+                                />
+                                <h2 style={{ margin: 0, fontSize: 17, fontWeight: 750, display: 'flex', alignItems: 'center', gap: 6, color: '#0f172a' }}>
+                                    <span>Inbox CSKH</span>
+                                    <Badge count={totalUnreadCount} style={{ backgroundColor: '#ef4444' }} />
+                                    <span style={{
+                                        width: 7, height: 7, borderRadius: '50%',
+                                        background: socketStatus === 'connected' ? '#22c55e' : '#eab308',
+                                        boxShadow: socketStatus === 'connected' ? '0 0 0 3px rgba(34, 197, 94, 0.2)' : 'none',
+                                        marginLeft: 2
+                                    }} title={socketStatusMeta.label} />
+                                </h2>
+                            </div>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+                                <button
+                                    type="button"
+                                    onClick={() => setShowMobileSearchBar(prev => !prev)}
+                                    style={{
+                                        width: 34, height: 34, borderRadius: 8,
+                                        border: showMobileSearchBar ? '1.5px solid #6366f1' : '1px solid #e2e8f0',
+                                        background: showMobileSearchBar ? '#eef2ff' : '#fff',
+                                        color: showMobileSearchBar ? '#4f46e5' : '#64748b',
+                                        display: 'flex', alignItems: 'center', justifyContent: 'center',
+                                        cursor: 'pointer'
+                                    }}
+                                    title="Tìm kiếm"
+                                >
+                                    <Search size={16} />
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => setShowMobileFilterDrawer(true)}
+                                    style={{
+                                        height: 34, padding: '0 10px', borderRadius: 8,
+                                        border: (filterStatus !== 'all' || filterChannel !== 'all' || filterDomain.length > 0 || filterLabel || filterAssignee !== 'all') ? '1.5px solid #6366f1' : '1px solid #e2e8f0',
+                                        background: (filterStatus !== 'all' || filterChannel !== 'all' || filterDomain.length > 0 || filterLabel || filterAssignee !== 'all') ? '#eef2ff' : '#fff',
+                                        color: (filterStatus !== 'all' || filterChannel !== 'all' || filterDomain.length > 0 || filterLabel || filterAssignee !== 'all') ? '#4f46e5' : '#64748b',
+                                        display: 'flex', alignItems: 'center', gap: 5, fontSize: 12, fontWeight: 650,
+                                        cursor: 'pointer'
+                                    }}
+                                    title="Bộ lọc nâng cao"
+                                >
+                                    <SlidersHorizontal size={14} />
+                                    <span>Lọc</span>
+                                    {(filterStatus !== 'all' || filterChannel !== 'all' || filterDomain.length > 0 || filterLabel || filterAssignee !== 'all') && (
+                                        <span style={{ width: 6, height: 6, borderRadius: '50%', background: '#4f46e5' }} />
+                                    )}
+                                </button>
+                            </div>
+                        </div>
+
+                        {/* Collapsible Mobile Search Input */}
+                        {showMobileSearchBar && (
+                            <div style={{ padding: '0 12px 8px' }}>
+                                <Input
+                                    autoFocus
+                                    prefix={<Search size={14} color="#94a3b8" />}
+                                    placeholder="Tìm theo tên, SĐT, email..."
+                                    value={searchQuery}
+                                    onChange={(e) => setSearchQuery(e.target.value)}
+                                    style={{ borderRadius: 8, height: 36 }}
+                                    allowClear
+                                />
+                            </div>
+                        )}
+
+                        {/* 1-Row Horizontal Scrollable Filter Chips */}
+                        <div style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: 6,
+                            overflowX: 'auto',
+                            padding: '4px 12px 10px',
+                            scrollbarWidth: 'none',
+                            WebkitOverflowScrolling: 'touch',
+                        }}>
+                            <button
+                                type="button"
+                                onClick={() => { setFilterStatus('all'); setFilterChannel('all'); }}
+                                style={{
+                                    whiteSpace: 'nowrap', flexShrink: 0, height: 30, padding: '0 11px', borderRadius: 16,
+                                    border: (filterStatus === 'all' && filterChannel === 'all') ? '1px solid #4f46e5' : '1px solid #e2e8f0',
+                                    background: (filterStatus === 'all' && filterChannel === 'all') ? '#eef2ff' : '#fff',
+                                    color: (filterStatus === 'all' && filterChannel === 'all') ? '#4f46e5' : '#475569',
+                                    fontSize: 12, fontWeight: 650, cursor: 'pointer'
+                                }}
+                            >
+                                Tất cả ({inboxSummary.total})
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => { setFilterStatus(filterStatus === 'open' ? 'all' : 'open'); }}
+                                style={{
+                                    whiteSpace: 'nowrap', flexShrink: 0, height: 30, padding: '0 11px', borderRadius: 16,
+                                    border: filterStatus === 'open' ? '1px solid #059669' : '1px solid #e2e8f0',
+                                    background: filterStatus === 'open' ? '#ecfdf5' : '#fff',
+                                    color: filterStatus === 'open' ? '#059669' : '#475569',
+                                    fontSize: 12, fontWeight: 650, cursor: 'pointer'
+                                }}
+                            >
+                                Đang mở ({inboxSummary.open})
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => handleChannelFilterChange(filterChannel === 'zalo' ? 'all' : 'zalo')}
+                                style={{
+                                    whiteSpace: 'nowrap', flexShrink: 0, height: 30, padding: '0 11px', borderRadius: 16,
+                                    border: filterChannel === 'zalo' ? '1px solid #0068ff' : '1px solid #e2e8f0',
+                                    background: filterChannel === 'zalo' ? '#eff6ff' : '#fff',
+                                    color: filterChannel === 'zalo' ? '#0068ff' : '#475569',
+                                    fontSize: 12, fontWeight: 650, display: 'flex', alignItems: 'center', gap: 5, cursor: 'pointer'
+                                }}
+                            >
+                                <span style={{ width: 6, height: 6, borderRadius: '50%', background: '#0068ff' }} />
+                                Zalo
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => handleChannelFilterChange(filterChannel === 'facebook' ? 'all' : 'facebook')}
+                                style={{
+                                    whiteSpace: 'nowrap', flexShrink: 0, height: 30, padding: '0 11px', borderRadius: 16,
+                                    border: filterChannel === 'facebook' ? '1px solid #1877f2' : '1px solid #e2e8f0',
+                                    background: filterChannel === 'facebook' ? '#eff6ff' : '#fff',
+                                    color: filterChannel === 'facebook' ? '#1877f2' : '#475569',
+                                    fontSize: 12, fontWeight: 650, display: 'flex', alignItems: 'center', gap: 5, cursor: 'pointer'
+                                }}
+                            >
+                                <span style={{ width: 6, height: 6, borderRadius: '50%', background: '#1877f2' }} />
+                                Facebook
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => handleChannelFilterChange(filterChannel === 'widget' ? 'all' : 'widget')}
+                                style={{
+                                    whiteSpace: 'nowrap', flexShrink: 0, height: 30, padding: '0 11px', borderRadius: 16,
+                                    border: filterChannel === 'widget' ? '1px solid #0ea5e9' : '1px solid #e2e8f0',
+                                    background: filterChannel === 'widget' ? '#f0f9ff' : '#fff',
+                                    color: filterChannel === 'widget' ? '#0284c7' : '#475569',
+                                    fontSize: 12, fontWeight: 650, display: 'flex', alignItems: 'center', gap: 5, cursor: 'pointer'
+                                }}
+                            >
+                                <span style={{ width: 6, height: 6, borderRadius: '50%', background: '#0ea5e9' }} />
+                                Website
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => handleChannelFilterChange(filterChannel === 'tiktok' ? 'all' : 'tiktok')}
+                                style={{
+                                    whiteSpace: 'nowrap', flexShrink: 0, height: 30, padding: '0 11px', borderRadius: 16,
+                                    border: filterChannel === 'tiktok' ? '1px solid #ff0050' : '1px solid #e2e8f0',
+                                    background: filterChannel === 'tiktok' ? '#fff1f4' : '#fff',
+                                    color: filterChannel === 'tiktok' ? '#ff0050' : '#475569',
+                                    fontSize: 12, fontWeight: 650, display: 'flex', alignItems: 'center', gap: 5, cursor: 'pointer'
+                                }}
+                            >
+                                <span style={{ width: 6, height: 6, borderRadius: '50%', background: '#ff0050' }} />
+                                TikTok
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => setFilterStatus(filterStatus === 'pending' ? 'all' : 'pending')}
+                                style={{
+                                    whiteSpace: 'nowrap', flexShrink: 0, height: 30, padding: '0 11px', borderRadius: 16,
+                                    border: filterStatus === 'pending' ? '1px solid #d97706' : '1px solid #e2e8f0',
+                                    background: filterStatus === 'pending' ? '#fffbeb' : '#fff',
+                                    color: filterStatus === 'pending' ? '#d97706' : '#475569',
+                                    fontSize: 12, fontWeight: 650, cursor: 'pointer'
+                                }}
+                            >
+                                Chờ xử lý
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => setShowMobileFilterDrawer(true)}
+                                style={{
+                                    whiteSpace: 'nowrap', flexShrink: 0, height: 30, padding: '0 10px', borderRadius: 16,
+                                    border: '1px dashed #cbd5e1', background: '#f8fafc', color: '#64748b',
+                                    fontSize: 12, fontWeight: 600, display: 'flex', alignItems: 'center', gap: 4, cursor: 'pointer'
+                                }}
+                            >
+                                <Plus size={12} /> Thêm bộ lọc
+                            </button>
+                        </div>
+                    </div>
+
+                    {/* Mobile Advanced Filter Drawer */}
+                    <Drawer
+                        title={
+                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%' }}>
+                                <span style={{ fontWeight: 750, fontSize: 16 }}>Bộ lọc hội thoại</span>
+                                <Button
+                                    type="link"
+                                    size="small"
+                                    onClick={() => {
+                                        setFilterStatus('all');
+                                        setFilterChannel('all');
+                                        setFilterDomain([]);
+                                        setFilterLabel(null);
+                                        setFilterAssignee('all');
+                                        setFilterTags([]);
+                                    }}
+                                    style={{ color: '#ef4444', fontWeight: 600, padding: 0 }}
+                                >
+                                    Đặt lại
+                                </Button>
+                            </div>
+                        }
+                        placement="bottom"
+                        height="85%"
+                        open={showMobileFilterDrawer}
+                        onClose={() => setShowMobileFilterDrawer(false)}
+                        styles={{ body: { padding: '16px 20px 24px', overflowY: 'auto' } }}
+                    >
+                        {/* Stats in Drawer */}
+                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8, marginBottom: 18 }}>
+                            <div style={{ background: '#f8fafc', padding: '10px 12px', borderRadius: 10, border: '1px solid #edf2f7' }}>
+                                <div style={{ fontSize: 11, color: '#94a3b8', fontWeight: 750 }}>ĐANG LỌC</div>
+                                <div style={{ fontSize: 18, fontWeight: 850, color: '#0f172a', marginTop: 3 }}>{inboxSummary.total}</div>
+                            </div>
+                            <div style={{ background: '#f8fafc', padding: '10px 12px', borderRadius: 10, border: '1px solid #edf2f7' }}>
+                                <div style={{ fontSize: 11, color: '#94a3b8', fontWeight: 750 }}>CHƯA ĐỌC</div>
+                                <div style={{ fontSize: 18, fontWeight: 850, color: '#ef4444', marginTop: 3 }}>{inboxSummary.unread}</div>
+                            </div>
+                            <div style={{ background: '#f8fafc', padding: '10px 12px', borderRadius: 10, border: '1px solid #edf2f7' }}>
+                                <div style={{ fontSize: 11, color: '#94a3b8', fontWeight: 750 }}>ĐANG MỞ</div>
+                                <div style={{ fontSize: 18, fontWeight: 850, color: '#059669', marginTop: 3 }}>{inboxSummary.open}</div>
+                            </div>
+                        </div>
+
+                        {/* Status */}
+                        <div style={{ marginBottom: 16 }}>
+                            <div style={{ fontSize: 12, fontWeight: 750, color: '#64748b', marginBottom: 8, textTransform: 'uppercase', letterSpacing: 0.5 }}>Trạng thái</div>
+                            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 6 }}>
+                                {(['all', 'open', 'pending', 'closed'] as const).map(s => (
+                                    <button
+                                        type="button"
+                                        key={s}
+                                        onClick={() => setFilterStatus(s)}
+                                        style={{
+                                            height: 36, borderRadius: 8, fontSize: 12, fontWeight: filterStatus === s ? 700 : 500,
+                                            border: filterStatus === s ? '1.5px solid #6366f1' : '1px solid #e2e8f0',
+                                            background: filterStatus === s ? '#eef2ff' : '#fff',
+                                            color: filterStatus === s ? '#4f46e5' : '#475569',
+                                        }}
+                                    >
+                                        {s === 'all' ? 'Tất cả' : s === 'open' ? 'Đang mở' : s === 'pending' ? 'Chờ xử lý' : 'Đã đóng'}
+                                    </button>
+                                ))}
+                            </div>
+                        </div>
+
+                        {/* Channel */}
+                        <div style={{ marginBottom: 16 }}>
+                            <div style={{ fontSize: 12, fontWeight: 750, color: '#64748b', marginBottom: 8, textTransform: 'uppercase', letterSpacing: 0.5 }}>Kênh tiếp nhận</div>
+                            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 6 }}>
+                                {[
+                                    { key: 'all', label: 'Mọi kênh' },
+                                    { key: 'widget', label: 'Website' },
+                                    { key: 'zalo', label: 'Zalo' },
+                                    { key: 'facebook', label: 'Facebook' },
+                                ].map(ch => (
+                                    <button
+                                        type="button"
+                                        key={ch.key}
+                                        onClick={() => handleChannelFilterChange(ch.key)}
+                                        style={{
+                                            height: 36, borderRadius: 8, fontSize: 12, fontWeight: filterChannel === ch.key ? 700 : 500,
+                                            border: filterChannel === ch.key ? '1.5px solid #6366f1' : '1px solid #e2e8f0',
+                                            background: filterChannel === ch.key ? '#eef2ff' : '#fff',
+                                            color: filterChannel === ch.key ? '#4f46e5' : '#475569',
+                                        }}
+                                    >
+                                        {ch.label}
+                                    </button>
+                                ))}
+                            </div>
+                        </div>
+
+                        {/* Domain filter */}
+                        <div style={{ marginBottom: 16 }}>
+                            <div style={{ fontSize: 12, fontWeight: 750, color: '#64748b', marginBottom: 6, textTransform: 'uppercase', letterSpacing: 0.5 }}>Lọc theo domain</div>
+                            <Select
+                                mode="tags"
+                                placeholder="Chọn domain..."
+                                value={filterDomain}
+                                onChange={setFilterDomain}
+                                style={{ width: '100%' }}
+                                allowClear
+                                options={domainOptions}
+                            />
+                        </div>
+
+                        {/* Assignee filter */}
+                        <div style={{ marginBottom: 16 }}>
+                            <div style={{ fontSize: 12, fontWeight: 750, color: '#64748b', marginBottom: 6, textTransform: 'uppercase', letterSpacing: 0.5 }}>Nhân viên phụ trách</div>
+                            <Select
+                                value={filterAssignee}
+                                onChange={setFilterAssignee}
+                                style={{ width: '100%' }}
+                                options={[
+                                    { label: 'Tất cả nhân viên', value: 'all' },
+                                    { label: 'Chưa phân công', value: 'unassigned' },
+                                    ...workspaceMembers.map(m => ({ label: m.name, value: m._id }))
+                                ]}
+                            />
+                        </div>
+
+                        {/* Labels filter */}
+                        <div style={{ marginBottom: 20 }}>
+                            <div style={{ fontSize: 12, fontWeight: 750, color: '#64748b', marginBottom: 8, textTransform: 'uppercase', letterSpacing: 0.5 }}>Nhãn phân loại</div>
+                            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                                <button
+                                    type="button"
+                                    onClick={() => setFilterLabel(null)}
+                                    style={{
+                                        padding: '5px 12px', borderRadius: 16, fontSize: 12,
+                                        border: !filterLabel ? '1.5px solid #6366f1' : '1px solid #e2e8f0',
+                                        background: !filterLabel ? '#eef2ff' : '#fff',
+                                        color: !filterLabel ? '#4f46e5' : '#475569',
+                                    }}
+                                >
+                                    Tất cả
+                                </button>
+                                {workspaceLabels.map(lb => (
+                                    <button
+                                        type="button"
+                                        key={lb.name}
+                                        onClick={() => setFilterLabel(filterLabel === lb.name ? null : lb.name)}
+                                        style={{
+                                            padding: '5px 12px', borderRadius: 16, fontSize: 12, display: 'inline-flex', alignItems: 'center', gap: 5,
+                                            border: filterLabel === lb.name ? `1.5px solid ${lb.color}` : '1px solid #e2e8f0',
+                                            background: filterLabel === lb.name ? `${lb.color}15` : '#fff',
+                                            color: filterLabel === lb.name ? lb.color : '#475569',
+                                        }}
+                                    >
+                                        <span style={{ width: 8, height: 8, borderRadius: '50%', background: lb.color }} />
+                                        {lb.name}
+                                    </button>
+                                ))}
+                            </div>
+                        </div>
+
+                        {/* Items per page */}
+                        <div style={{ marginBottom: 20, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                            <span style={{ fontSize: 13, color: '#475569', fontWeight: 600 }}>Số hội thoại / trang</span>
+                            <Select
+                                size="small"
+                                value={convPerPage}
+                                onChange={(v) => setConvPerPage(v)}
+                                style={{ width: 120 }}
+                                options={[
+                                    { label: '50 / trang', value: 50 },
+                                    { label: '100 / trang', value: 100 },
+                                    { label: '500 / trang', value: 500 },
+                                    { label: '1000 / trang', value: 1000 },
+                                ]}
+                            />
+                        </div>
+
+                        {/* Apply button */}
+                        <Button
+                            type="primary"
+                            size="large"
+                            block
+                            onClick={() => setShowMobileFilterDrawer(false)}
+                            style={{ height: 44, borderRadius: 10, background: '#4f46e5', fontWeight: 700 }}
+                        >
+                            Áp dụng bộ lọc
+                        </Button>
+                    </Drawer>
+
+                    {/* ── Desktop Filters Wrapper ── */}
+                    <div className="inbox-desktop-filters">
                     {/* Header */}
                     <div style={styles.sidebarHeader} className="inbox-sidebar-header">
                         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -2508,6 +3231,8 @@ export default function InboxPage() {
                         </div>
                     </div>
 
+                    </div>{/* end inbox-desktop-filters */}
+
                     {/* Label Manager Modal */}
                     <Modal
                         open={showLabelManager}
@@ -2655,6 +3380,7 @@ export default function InboxPage() {
                             filteredConvs.map((conv) => (
                                 <div
                                     key={conv._id}
+                                    className="conv-item-card"
                                     style={{
                                         ...styles.convItem,
                                         ...(selectedConvId === conv._id ? styles.convItemActive : {}),
@@ -2738,6 +3464,18 @@ export default function InboxPage() {
                                                         </Tooltip>
                                                     );
                                                 })()}
+                                                {(conv as any).channel === 'tiktok' && (
+                                                    <span style={{
+                                                        display: 'inline-flex', alignItems: 'center', gap: 2,
+                                                        fontSize: 9, fontWeight: 700, color: '#fff',
+                                                        background: '#000', borderRadius: 4,
+                                                        padding: '1px 5px', marginRight: 5, lineHeight: '14px',
+                                                        verticalAlign: 'middle',
+                                                        border: '1px solid #ff0050'
+                                                    }}>
+                                                        <span style={{ color: '#ff0050' }}>TT</span>
+                                                    </span>
+                                                )}
                                                 {(!(conv as any).channel || (conv as any).channel === 'widget') && (
                                                     <span style={{
                                                         display: 'inline-flex', alignItems: 'center', gap: 2,
@@ -2757,7 +3495,7 @@ export default function InboxPage() {
                                             <span style={{ ...styles.convPreview, fontWeight: conv.unreadCount ? 600 : 400, color: conv.unreadCount ? '#111' : '#666' }}>
                                                 {searchMatchMap[conv._id]
                                                     ? <><Search size={10} style={{ marginRight: 3, verticalAlign: 'middle', color: '#6366f1' }} />{searchMatchMap[conv._id].snippet}</>
-                                                    : decodeHTMLEntities(conv.lastMessagePreview || conv.lastMessageSnippet || conv.visitorInfo?.email || 'Cuộc hội thoại mới')}
+                                                    : formatSnippet(decodeHTMLEntities(conv.lastMessagePreview || conv.lastMessageSnippet || conv.visitorInfo?.email || 'Cuộc hội thoại mới'))}
                                             </span>
                                             {conv.unreadCount ? (
                                                 <Badge count={conv.unreadCount} style={{ backgroundColor: '#ef4444' }} />
@@ -2994,61 +3732,79 @@ export default function InboxPage() {
                         <>
                             {/* Chat header — clean minimal */}
                             <div style={styles.chatHeader} className="inbox-chat-header">
-                                <div style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 0, flex: 1 }}>
-                                    <Button
-                                        type="text"
-                                        icon={<ArrowLeft size={18} />}
+                                <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0, flex: 1 }}>
+                                    <button
+                                        type="button"
                                         onClick={() => setSelectedConvId(null)}
                                         className="mobile-back-btn"
-                                        style={{ padding: 4, height: 32, width: 32, borderRadius: 10 }}
-                                    />
-                                    <div style={{ position: 'relative', flexShrink: 0 }}>
-                                        <div
-                                            style={{
-                                                width: 36, height: 36, borderRadius: 12,
-                                                background: 'linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%)',
-                                                display: 'flex', alignItems: 'center', justifyContent: 'center',
-                                                cursor: 'pointer', overflow: 'hidden',
-                                            }}
-                                            onClick={() => setProfileModalConv(selectedConv)}
-                                        >
-                                            {selectedConv.visitorInfo?.avatar ? (
-                                                <img
-                                                    src={selectedConv.visitorInfo.avatar}
-                                                    alt=""
-                                                    style={{ width: 36, height: 36, borderRadius: 12, objectFit: 'cover' }}
-                                                    onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; (e.target as HTMLImageElement).nextElementSibling && ((e.target as HTMLImageElement).nextElementSibling as HTMLElement).style.removeProperty('display'); }}
-                                                />
-                                            ) : null}
+                                        aria-label="Quay lại"
+                                        style={{ border: 'none', background: 'transparent', padding: '6px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', borderRadius: 8, color: '#1e293b', flexShrink: 0 }}
+                                    >
+                                        <ArrowLeft size={20} />
+                                    </button>
+                                    <div
+                                        style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0, flex: 1, cursor: 'pointer' }}
+                                        onClick={() => {
+                                            if (typeof window !== 'undefined' && window.innerWidth <= 900) {
+                                                setShowMobileProfileDrawer(true);
+                                            } else {
+                                                setProfileModalConv(selectedConv);
+                                            }
+                                        }}
+                                        title="Chạm để xem hồ sơ khách hàng & CRM"
+                                    >
+                                        <div style={{ position: 'relative', flexShrink: 0 }}>
+                                            <div
+                                                style={{
+                                                    width: 36, height: 36, borderRadius: 12,
+                                                    background: 'linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%)',
+                                                    display: 'flex', alignItems: 'center', justifyContent: 'center',
+                                                    overflow: 'hidden',
+                                                }}
+                                            >
+                                                {selectedConv.visitorInfo?.avatar ? (
+                                                    <img
+                                                        src={selectedConv.visitorInfo.avatar}
+                                                        alt=""
+                                                        style={{ width: 36, height: 36, borderRadius: 12, objectFit: 'cover' }}
+                                                        onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; (e.target as HTMLImageElement).nextElementSibling && ((e.target as HTMLImageElement).nextElementSibling as HTMLElement).style.removeProperty('display'); }}
+                                                    />
+                                                ) : null}
+                                                <span style={{
+                                                    display: selectedConv.visitorInfo?.avatar ? 'none' : 'flex',
+                                                    width: 36, height: 36, borderRadius: 12,
+                                                    alignItems: 'center', justifyContent: 'center',
+                                                    color: '#fff', fontWeight: 600, fontSize: 14, letterSpacing: 0.3,
+                                                }}>
+                                                    {visitorName(selectedConv).charAt(0).toUpperCase()}
+                                                </span>
+                                            </div>
                                             <span style={{
-                                                display: selectedConv.visitorInfo?.avatar ? 'none' : 'flex',
-                                                width: 36, height: 36, borderRadius: 12,
-                                                alignItems: 'center', justifyContent: 'center',
-                                                color: '#fff', fontWeight: 600, fontSize: 14, letterSpacing: 0.3,
-                                            }}>
-                                                {visitorName(selectedConv).charAt(0).toUpperCase()}
-                                            </span>
+                                                position: 'absolute', bottom: -1, right: -1,
+                                                width: 9, height: 9, borderRadius: '50%',
+                                                border: '2px solid #fff',
+                                                background: visitorOnlineMap[selectedConv?.visitorId || ''] === 'online' ? '#22c55e'
+                                                    : visitorOnlineMap[selectedConv?.visitorId || ''] === 'idle' ? '#eab308'
+                                                        : '#d1d5db',
+                                            }} />
                                         </div>
-                                        <span style={{
-                                            position: 'absolute', bottom: -1, right: -1,
-                                            width: 10, height: 10, borderRadius: '50%',
-                                            border: '2px solid #fff',
-                                            background: visitorOnlineMap[selectedConv?.visitorId || ''] === 'online' ? '#22c55e'
-                                                : visitorOnlineMap[selectedConv?.visitorId || ''] === 'idle' ? '#eab308'
-                                                    : '#d1d5db',
-                                        }} />
-                                    </div>
-                                    <div style={{ minWidth: 0 }}>
-                                        <div style={{ fontWeight: 600, fontSize: 14, color: '#111827', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                                            {visitorName(selectedConv)}
-                                        </div>
-                                        <div style={{ fontSize: 11, color: '#9ca3af', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                                            {(selectedConv as any).channel === 'zalo'
-                                                ? 'Zalo'
-                                                : (selectedConv as any).channel === 'facebook'
-                                                    ? `Facebook${getFacebookPageName(selectedConv, fbPages) ? ` · ${getFacebookPageName(selectedConv, fbPages)}` : ''}`
-                                                    : selectedConv.metadata?.domain || selectedConv.visitorInfo?.email || ''}
-                                            {getAssignedName(selectedConv) && <> · <span style={{ color: '#6366f1' }}>{getAssignedName(selectedConv)}</span></>}
+                                        <div style={{ minWidth: 0, flex: 1 }}>
+                                            <div style={{ fontWeight: 700, fontSize: 14, color: '#0f172a', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', display: 'flex', alignItems: 'center', gap: 5 }}>
+                                                <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{visitorName(selectedConv)}</span>
+                                                <span style={{ color: '#6366f1', fontSize: 10, background: '#eef2ff', padding: '1px 5px', borderRadius: 4, fontWeight: 700, flexShrink: 0 }}>
+                                                    CRM ›
+                                                </span>
+                                            </div>
+                                            <div style={{ fontSize: 11, color: '#64748b', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                                {(selectedConv as any).channel === 'zalo'
+                                                    ? 'Zalo'
+                                                    : (selectedConv as any).channel === 'facebook'
+                                                        ? `Facebook${getFacebookPageName(selectedConv, fbPages) ? ` · ${getFacebookPageName(selectedConv, fbPages)}` : ''}`
+                                                        : (selectedConv as any).channel === 'tiktok'
+                                                            ? `TikTok DM${selectedConv.metadata?.tiktokUsername ? ` · ${selectedConv.metadata.tiktokUsername}` : ''}`
+                                                            : selectedConv.metadata?.domain || selectedConv.visitorInfo?.email || ''}
+                                                {getAssignedName(selectedConv) && <> · <span style={{ color: '#6366f1', fontWeight: 500 }}>{getAssignedName(selectedConv)}</span></>}
+                                            </div>
                                         </div>
                                     </div>
                                 </div>
@@ -3163,15 +3919,126 @@ export default function InboxPage() {
                                             </button>
                                         </div>
                                     )}
-                                    {/* Status pill */}
+                                    {/* Action buttons (Zalo PC style) */}
                                     {!forwardMode && (
-                                        <span style={{
-                                            fontSize: 11, fontWeight: 500, padding: '3px 10px', borderRadius: 20,
-                                            background: selectedConv.status === 'open' ? '#ecfdf5' : selectedConv.status === 'pending' ? '#fffbeb' : '#f3f4f6',
-                                            color: selectedConv.status === 'open' ? '#059669' : selectedConv.status === 'pending' ? '#d97706' : '#6b7280',
-                                        }}>
-                                            {selectedConv.status === 'open' ? 'Đang mở' : selectedConv.status === 'pending' ? 'Chờ xử lý' : 'Đã đóng'}
-                                        </span>
+                                        <>
+                                            <Tooltip title="Thêm bạn vào trò chuyện">
+                                                <button
+                                                    type="button"
+                                                    onClick={() => message.info('Thêm thành viên vào cuộc trò chuyện')}
+                                                    style={{
+                                                        width: 32, height: 32, borderRadius: 6, border: 'none',
+                                                        background: 'transparent', display: 'flex', alignItems: 'center', justifyContent: 'center',
+                                                        cursor: 'pointer', color: '#475569', transition: 'background 0.15s',
+                                                    }}
+                                                    onMouseEnter={e => e.currentTarget.style.background = '#f1f5f9'}
+                                                    onMouseLeave={e => e.currentTarget.style.background = 'transparent'}
+                                                >
+                                                    <UserPlus size={18} />
+                                                </button>
+                                            </Tooltip>
+                                            <Tooltip title="Tìm kiếm tin nhắn">
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setShowMobileSearchBar(prev => !prev)}
+                                                    style={{
+                                                        width: 32, height: 32, borderRadius: 6, border: 'none',
+                                                        background: showMobileSearchBar ? '#e5efff' : 'transparent',
+                                                        display: 'flex', alignItems: 'center', justifyContent: 'center',
+                                                        cursor: 'pointer', color: showMobileSearchBar ? '#0068ff' : '#475569',
+                                                        transition: 'background 0.15s',
+                                                    }}
+                                                    onMouseEnter={e => { if (!showMobileSearchBar) e.currentTarget.style.background = '#f1f5f9'; }}
+                                                    onMouseLeave={e => { if (!showMobileSearchBar) e.currentTarget.style.background = 'transparent'; }}
+                                                >
+                                                    <Search size={18} />
+                                                </button>
+                                            </Tooltip>
+                                            <Tooltip title="Cuộc gọi thoại">
+                                                <button
+                                                    type="button"
+                                                    onClick={() => message.info('Tính năng cuộc gọi thoại')}
+                                                    style={{
+                                                        width: 32, height: 32, borderRadius: 6, border: 'none',
+                                                        background: 'transparent', display: 'flex', alignItems: 'center', justifyContent: 'center',
+                                                        cursor: 'pointer', color: '#475569', transition: 'background 0.15s',
+                                                    }}
+                                                    onMouseEnter={e => e.currentTarget.style.background = '#f1f5f9'}
+                                                    onMouseLeave={e => e.currentTarget.style.background = 'transparent'}
+                                                >
+                                                    <Phone size={18} />
+                                                </button>
+                                            </Tooltip>
+                                            <Tooltip title="Cuộc gọi video">
+                                                <button
+                                                    type="button"
+                                                    onClick={() => message.info('Tính năng cuộc gọi video')}
+                                                    style={{
+                                                        width: 32, height: 32, borderRadius: 6, border: 'none',
+                                                        background: 'transparent', display: 'flex', alignItems: 'center', justifyContent: 'center',
+                                                        cursor: 'pointer', color: '#475569', transition: 'background 0.15s',
+                                                    }}
+                                                    onMouseEnter={e => e.currentTarget.style.background = '#f1f5f9'}
+                                                    onMouseLeave={e => e.currentTarget.style.background = 'transparent'}
+                                                >
+                                                    <Video size={18} />
+                                                </button>
+                                            </Tooltip>
+                                            <Tooltip title={showRightSidebar ? "Đóng thông tin hội thoại" : "Mở thông tin hội thoại"}>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => {
+                                                        if (typeof window !== 'undefined' && window.innerWidth <= 900) {
+                                                            setShowMobileProfileDrawer(true);
+                                                        } else {
+                                                            setShowRightSidebar(prev => !prev);
+                                                        }
+                                                    }}
+                                                    style={{
+                                                        width: 32, height: 32, borderRadius: 6, border: 'none',
+                                                        background: showRightSidebar ? '#e5efff' : 'transparent',
+                                                        display: 'flex', alignItems: 'center', justifyContent: 'center',
+                                                        cursor: 'pointer', color: showRightSidebar ? '#0068ff' : '#475569',
+                                                        transition: 'background 0.15s',
+                                                    }}
+                                                    onMouseEnter={e => { if (!showRightSidebar) e.currentTarget.style.background = '#f1f5f9'; }}
+                                                    onMouseLeave={e => { if (!showRightSidebar) e.currentTarget.style.background = 'transparent'; }}
+                                                >
+                                                    <PanelRight size={18} />
+                                                </button>
+                                            </Tooltip>
+                                        </>
+                                    )}
+                                    {/* Status pill with quick status change Dropdown */}
+                                    {!forwardMode && (
+                                        <Dropdown
+                                            trigger={['click']}
+                                            menu={{
+                                                items: [
+                                                    { key: 'open', label: '🟢 Đang mở', onClick: () => handleReopen(selectedConv._id) },
+                                                    { key: 'pending', label: '🟡 Chờ xử lý', onClick: () => handleSetPending(selectedConv._id) },
+                                                    { key: 'closed', label: '⚪ Đã đóng', onClick: () => handleClose(selectedConv._id) },
+                                                ]
+                                            }}
+                                        >
+                                            <button
+                                                type="button"
+                                                style={{
+                                                    fontSize: 11, fontWeight: 700, padding: '4px 8px', borderRadius: 12, cursor: 'pointer',
+                                                    background: selectedConv.status === 'open' ? '#ecfdf5' : selectedConv.status === 'pending' ? '#fffbeb' : '#f1f5f9',
+                                                    color: selectedConv.status === 'open' ? '#059669' : selectedConv.status === 'pending' ? '#d97706' : '#64748b',
+                                                    border: `1px solid ${selectedConv.status === 'open' ? '#a7f3d0' : selectedConv.status === 'pending' ? '#fde68a' : '#e2e8f0'}`,
+                                                    display: 'inline-flex', alignItems: 'center', gap: 4, height: 28,
+                                                }}
+                                            >
+                                                <span style={{
+                                                    width: 6, height: 6, borderRadius: '50%',
+                                                    background: selectedConv.status === 'open' ? '#10b981' : selectedConv.status === 'pending' ? '#f59e0b' : '#94a3b8'
+                                                }} />
+                                                <span>{selectedConv.status === 'open' ? 'Mở' : selectedConv.status === 'pending' ? 'Chờ' : 'Đóng'}</span>
+                                                <ChevronDown size={11} />
+                                            </button>
+                                        </Dropdown>
                                     )}
                                     {/* Overflow menu */}
                                     {!forwardMode && !isMemberOnly && (
@@ -3180,6 +4047,18 @@ export default function InboxPage() {
                                             placement="bottomRight"
                                             menu={{
                                                 items: [
+                                                    {
+                                                        key: 'crm-profile',
+                                                        label: '👤 Xem hồ sơ CRM khách hàng',
+                                                        onClick: () => {
+                                                            if (typeof window !== 'undefined' && window.innerWidth <= 900) {
+                                                                setShowMobileProfileDrawer(true);
+                                                            } else {
+                                                                setProfileModalConv(selectedConv);
+                                                            }
+                                                        }
+                                                    },
+                                                    { type: 'divider' as const },
                                                     ...(getAssignedId(selectedConv) === me?.user?.id ? [{
                                                         key: 'unassign',
                                                         label: 'Bỏ nhận cuộc hội thoại',
@@ -3332,8 +4211,24 @@ export default function InboxPage() {
 
                             {/* Messages */}
                             <div ref={messagesContainerRef} onScroll={handleMessagesScroll} style={styles.messagesArea} className="inbox-messages-area">
+                                <div style={{ maxWidth: 940, margin: '0 auto', width: '100%' }}>
                                 {loadingMsgs ? (
-                                    <div style={{ textAlign: 'center', padding: 60 }}><Spin /></div>
+                                    <div style={{ padding: '20px 14px', display: 'flex', flexDirection: 'column', gap: 14 }}>
+                                        <div style={{ display: 'flex', alignItems: 'flex-end', gap: 8 }}>
+                                            <div style={{ width: 32, height: 32, borderRadius: 12, background: '#e2e8f0', flexShrink: 0 }} className="msg-skeleton-pulse" />
+                                            <div style={{ width: '62%', height: 42, borderRadius: '18px 18px 18px 4px', background: '#f1f5f9' }} className="msg-skeleton-pulse" />
+                                        </div>
+                                        <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'flex-end', gap: 8 }}>
+                                            <div style={{ width: '52%', height: 36, borderRadius: '18px 18px 4px 18px', background: 'rgba(99, 102, 241, 0.12)' }} className="msg-skeleton-pulse" />
+                                        </div>
+                                        <div style={{ display: 'flex', alignItems: 'flex-end', gap: 8 }}>
+                                            <div style={{ width: 32, height: 32, borderRadius: 12, background: '#e2e8f0', flexShrink: 0 }} className="msg-skeleton-pulse" />
+                                            <div style={{ width: '70%', height: 52, borderRadius: '18px 18px 18px 4px', background: '#f1f5f9' }} className="msg-skeleton-pulse" />
+                                        </div>
+                                        <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'flex-end', gap: 8 }}>
+                                            <div style={{ width: '45%', height: 38, borderRadius: '18px 18px 4px 18px', background: 'rgba(99, 102, 241, 0.12)' }} className="msg-skeleton-pulse" />
+                                        </div>
+                                    </div>
                                 ) : messages.length === 0 ? (
                                     <Empty description="Chưa có tin nhắn" style={{ marginTop: 80 }} />
                                 ) : (
@@ -3373,10 +4268,8 @@ export default function InboxPage() {
                                                 return (
                                                     <Fragment key={msg._id}>
                                                         {showDateHeader && (
-                                                            <div style={{ display: 'flex', alignItems: 'center', gap: 12, margin: '16px 16px 8px', userSelect: 'none' }}>
-                                                                <div style={{ flex: 1, borderTop: '1px solid #e5e7eb' }} />
-                                                                <span style={{ fontSize: 11, color: '#94a3b8', fontWeight: 500, whiteSpace: 'nowrap', background: '#f8fafc', padding: '2px 10px', borderRadius: 10, border: '1px solid #e5e7eb' }}>{dateLabel}</span>
-                                                                <div style={{ flex: 1, borderTop: '1px solid #e5e7eb' }} />
+                                                            <div style={{ display: 'flex', justifyContent: 'center', margin: '14px 0 10px', userSelect: 'none' }}>
+                                                                <span style={{ fontSize: 12, color: '#fff', fontWeight: 500, background: '#bcc5cf', padding: '2px 12px', borderRadius: 12 }}>{dateLabel}</span>
                                                             </div>
                                                         )}
                                                         <div id={`msg-${msg._id}`} style={styles.systemMsg}>
@@ -3389,10 +4282,8 @@ export default function InboxPage() {
                                             // Internal note — distinct yellow style
                                             if (isNote) {
                                                 const dateHeaderNode = showDateHeader ? (
-                                                    <div style={{ display: 'flex', alignItems: 'center', gap: 12, margin: '16px 16px 8px', userSelect: 'none' }}>
-                                                        <div style={{ flex: 1, borderTop: '1px solid #e5e7eb' }} />
-                                                        <span style={{ fontSize: 11, color: '#94a3b8', fontWeight: 500, whiteSpace: 'nowrap', background: '#f8fafc', padding: '2px 10px', borderRadius: 10, border: '1px solid #e5e7eb' }}>{dateLabel}</span>
-                                                        <div style={{ flex: 1, borderTop: '1px solid #e5e7eb' }} />
+                                                    <div style={{ display: 'flex', justifyContent: 'center', margin: '14px 0 10px', userSelect: 'none' }}>
+                                                        <span style={{ fontSize: 12, color: '#fff', fontWeight: 500, background: '#bcc5cf', padding: '2px 12px', borderRadius: 12 }}>{dateLabel}</span>
                                                     </div>
                                                 ) : null;
                                                 return (
@@ -3416,10 +4307,8 @@ export default function InboxPage() {
                                                 );
                                             }
                                             const dateHeaderElement = showDateHeader ? (
-                                                <div style={{ display: 'flex', alignItems: 'center', gap: 12, margin: '16px 16px 8px', userSelect: 'none' }}>
-                                                    <div style={{ flex: 1, borderTop: '1px solid #e5e7eb' }} />
-                                                    <span style={{ fontSize: 11, color: '#94a3b8', fontWeight: 500, whiteSpace: 'nowrap', background: '#f8fafc', padding: '2px 10px', borderRadius: 10, border: '1px solid #e5e7eb' }}>{dateLabel}</span>
-                                                    <div style={{ flex: 1, borderTop: '1px solid #e5e7eb' }} />
+                                                <div style={{ display: 'flex', justifyContent: 'center', margin: '14px 0 10px', userSelect: 'none' }}>
+                                                    <span style={{ fontSize: 12, color: '#fff', fontWeight: 500, background: '#bcc5cf', padding: '2px 12px', borderRadius: 12 }}>{dateLabel}</span>
                                                 </div>
                                             ) : null;
 
@@ -3477,7 +4366,7 @@ export default function InboxPage() {
                                                                     setTimeout(() => document.getElementById('chat-input')?.focus(), 100);
                                                                 },
                                                             },
-                                                            ...(isAgent && msg.sender?.id === me?.user?.id && !msg.isDeleted && !msg._id.startsWith('tmp_') ? [
+                                                            ...(isAgent && msg.sender?.id === me?.user?.id && !msg.isDeleted && !(msg._id || '').startsWith('tmp_') ? [
                                                                 { type: 'divider' as const },
                                                                 {
                                                                     key: 'edit',
@@ -3546,18 +4435,18 @@ export default function InboxPage() {
                                                         }
                                                         return <div style={{ width: 30, flexShrink: 0 }} />;
                                                     })()}
-                                                    <div style={{ display: 'flex', flexDirection: 'column', maxWidth: '70%', alignItems: isAgent ? 'flex-end' : 'flex-start' }}>
+                                                    <div style={{ display: 'flex', flexDirection: 'column', maxWidth: '75%', alignItems: isAgent ? 'flex-end' : 'flex-start' }}>
                                                     {/* Group chat: show sender name above bubble when sender changes */}
                                                     {!isAgent && msg.sender?.name && (() => {
-                                                        // Detect group: visitorId pattern for Zalo groups or multiple visitor senders
-                                                        const isZaloGroup = selectedConv?.metadata?.threadType === 'group';
+                                                        const convTitle = visitorName(selectedConv!);
+                                                        const isZaloGroup = selectedConv?.metadata?.threadType === 'group' || selectedConv?.visitorId?.includes('g_') || (selectedConv?.channel === 'zalo' && Boolean(msg.sender?.name && msg.sender.name !== convTitle));
                                                         const visitorNames = new Set(messages.filter(m => m.sender?.type === 'visitor' && m.sender?.name).map(m => m.sender!.name));
                                                         const isGroupChat = isZaloGroup || visitorNames.size > 1;
                                                         if (!isGroupChat) return null;
-                                                        // Show name when sender differs from previous visitor message
-                                                        const prevVisitorMsg = messages.slice(0, msgIdx).reverse().find(m => m.sender?.type === 'visitor');
-                                                        const isDiffSender = !prevVisitorMsg || prevVisitorMsg.sender?.name !== msg.sender?.name;
-                                                        if (!isDiffSender) return null;
+                                                        // Show name when this message starts a new sender block
+                                                        const prevMsg = msgIdx > 0 ? messages[msgIdx - 1] : null;
+                                                        const isFirstInBlock = !prevMsg || prevMsg.sender?.type !== 'visitor' || prevMsg.sender?.name !== msg.sender?.name;
+                                                        if (!isFirstInBlock) return null;
                                                         const nameHash = (msg.sender?.name || '').split('').reduce((a: number, c: string) => a + c.charCodeAt(0), 0);
                                                         const hue = nameHash % 360;
                                                         return (
@@ -3565,7 +4454,7 @@ export default function InboxPage() {
                                                                 fontSize: 12, fontWeight: 600,
                                                                 color: `hsl(${hue}, 65%, 45%)`,
                                                                 marginBottom: 2, marginLeft: 4,
-                                                                maxWidth: 200, overflow: 'hidden',
+                                                                maxWidth: 240, overflow: 'hidden',
                                                                 textOverflow: 'ellipsis', whiteSpace: 'nowrap',
                                                             }}>
                                                                 {msg.sender?.name}
@@ -3576,14 +4465,14 @@ export default function InboxPage() {
                                                         style={{
                                                             ...styles.msgBubble,
                                                             ...(isAgent ? styles.msgAgent : styles.msgVisitor),
-                                                            ...(msg._id.startsWith('tmp_') ? { opacity: 0.6 } : {}),
+                                                            ...((msg._id || '').startsWith('tmp_') ? { opacity: 0.6 } : {}),
                                                             ...(!msg.content && msg.attachments?.length ? {
                                                                 background: 'transparent',
                                                                 boxShadow: 'none',
                                                                 border: 'none',
                                                                 padding: '4px 0',
                                                             } : {}),
-                                                            ...(msg.stickerUrl || msg.content === '🎭 Sticker' || msg.content?.match(/^\[Sticker:\d+:\d+:\d+\]$/) || msg.content === '[Media/Sticker]' || msg.content?.includes('&#x2F;Sticker]') ? {
+                                                            ...(msg.stickerUrl ? {
                                                                 background: 'transparent',
                                                                 boxShadow: 'none',
                                                                 border: 'none',
@@ -3613,13 +4502,21 @@ export default function InboxPage() {
                                                         {msg.attachments?.filter(att => !msg.stickerUrl).map((att, i) => {
                                                             const src = att.url || att.data;
                                                             return (
-                                                                <div key={i} style={{ marginBottom: msg.content ? 6 : 0 }}>
+                                                                <div key={i} style={{ marginBottom: msg.content ? 6 : 0, display: 'inline-block' }}>
                                                                     {att.mimeType?.startsWith('image/') || isImageUrl(src || '') ? (
                                                                         <img
                                                                             src={src}
                                                                             alt={att.filename || 'Image'}
-                                                                            style={styles.msgImage}
-                                                                            onClick={() => window.open(src, '_blank')}
+                                                                            style={{
+                                                                                ...styles.msgImage,
+                                                                                display: 'block',
+                                                                                maxWidth: 280,
+                                                                                maxHeight: 320,
+                                                                                objectFit: 'contain',
+                                                                                background: '#f8fafc',
+                                                                                border: '1px solid #e2e8f0',
+                                                                            }}
+                                                                            onClick={() => openImagePreview(src || '')}
                                                                             onError={(e) => {
                                                                                 const target = e.target as HTMLImageElement;
                                                                                 target.style.display = 'none';
@@ -3668,18 +4565,18 @@ export default function InboxPage() {
                                                                 {msg.editedAt && <div style={{ fontSize: 10, opacity: 0.6, marginTop: 2 }}>(Đã chỉnh sửa)</div>}
                                                             </div>
                                                         )}
-                                                        {/* Time + Status */}
-                                                        <div style={styles.msgTime}>
+                                                        {/* Time + Status (Zalo PC style) */}
+                                                        <div style={{ ...styles.msgTime, color: isAgent ? '#7589a3' : '#94a3b8', display: 'flex', alignItems: 'center', justifyContent: isAgent ? 'flex-end' : 'flex-start', gap: 4, marginTop: 4 }}>
                                                             <Tooltip title={new Date(msg.createdAt).toLocaleString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit' })}>
-                                                                <span style={{ cursor: 'default' }}>
+                                                                <span style={{ cursor: 'default', fontSize: 11 }}>
                                                                     {new Date(msg.createdAt).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}
                                                                 </span>
                                                             </Tooltip>
                                                             {isAgent && msg.sender?.name && (
-                                                                <span> · {msg.sender?.name}</span>
+                                                                <span style={{ fontSize: 11 }}> · {msg.sender?.name}</span>
                                                             )}
                                                             {isAgent && (
-                                                                <span style={{ marginLeft: 4 }}>
+                                                                <span style={{ marginLeft: 2 }}>
                                                                     {msg.status === 'error' ? (
                                                                         <Tooltip title="Chạm để gửi lại">
                                                                             <RotateCw
@@ -3689,14 +4586,12 @@ export default function InboxPage() {
                                                                                 onClick={() => retryMessage(msg)}
                                                                             />
                                                                         </Tooltip>
-                                                                    ) : msg._id.startsWith('tmp_') ? (
-                                                                        <Clock size={12} color="#9ca3af" />
+                                                                    ) : (msg._id || '').startsWith('tmp_') ? (
+                                                                        <span style={{ fontSize: 10, color: '#7589a3', background: 'rgba(0,0,0,0.05)', padding: '1px 6px', borderRadius: 10 }}>Đang gửi...</span>
                                                                     ) : msg.status === 'read' ? (
-                                                                        <CheckCheck size={14} color="#3b82f6" />
-                                                                    ) : msg.status === 'delivered' ? (
-                                                                        <CheckCheck size={14} color="#9ca3af" />
+                                                                        <span style={{ fontSize: 10, color: '#0068ff', background: '#e5efff', padding: '1px 6px', borderRadius: 10, fontWeight: 500 }}>✓ Đã xem</span>
                                                                     ) : (
-                                                                        <Check size={14} color="#9ca3af" />
+                                                                        <span style={{ fontSize: 10, color: '#7589a3', background: 'rgba(0,0,0,0.06)', padding: '1px 6px', borderRadius: 10, fontWeight: 500 }}>✓ Đã gửi</span>
                                                                     )}
                                                                 </span>
                                                             )}
@@ -3723,7 +4618,7 @@ export default function InboxPage() {
                                                         </div>
                                                     )}
                                                     {/* Reaction picker on hover */}
-                                                    {hoveredMsgId === msg._id && !msg.isDeleted && !forwardMode && !msg._id.startsWith('tmp_') && (
+                                                    {hoveredMsgId === msg._id && !msg.isDeleted && !forwardMode && !(msg._id || '').startsWith('tmp_') && (
                                                         <div style={{
                                                             display: 'flex', gap: 2, padding: '3px 6px', borderRadius: 20,
                                                             background: '#fff', boxShadow: '0 2px 12px rgba(0,0,0,0.12)',
@@ -3760,7 +4655,7 @@ export default function InboxPage() {
                                                                 }}
                                                             />
                                                         </Tooltip>
-                                                        {isAgent && msg.sender?.id === me?.user?.id && !msg.isDeleted && !msg._id.startsWith('tmp_') && (
+                                                        {isAgent && msg.sender?.id === me?.user?.id && !msg.isDeleted && !(msg._id || '').startsWith('tmp_') && (
                                                             <>
                                                                 <Tooltip title="Sửa">
                                                                     <Button
@@ -3831,6 +4726,7 @@ export default function InboxPage() {
                                     </div>
                                 )}
                                 <div ref={messagesEndRef} />
+                                </div>
                                 {/* Floating "New messages" button when scrolled up */}
                                 {newMsgCount > 0 && (
                                     <div
@@ -3863,9 +4759,26 @@ export default function InboxPage() {
                             </div>
 
                             {/* Input area */}
-                            {selectedConv.status !== 'open' ? (
-                                <div style={styles.closedBanner}>
-                                    Cuộc hội thoại đã đóng
+                            {selectedConv.status === 'closed' ? (
+                                <div style={{
+                                    ...styles.closedBanner,
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                    gap: 12,
+                                    padding: '12px 16px',
+                                    background: '#f8fafc',
+                                }}>
+                                    <span style={{ fontSize: 13, color: '#64748b' }}>Cuộc hội thoại này đã đóng.</span>
+                                    <Button
+                                        type="primary"
+                                        size="small"
+                                        icon={<RotateCcw size={14} />}
+                                        onClick={() => handleReopen(selectedConv._id)}
+                                        style={{ borderRadius: 8, fontWeight: 600, background: '#6366f1' }}
+                                    >
+                                        Mở lại để nhắn tin
+                                    </Button>
                                 </div>
                             ) : isMemberOnly ? (
                                 <div style={{ ...styles.closedBanner, background: '#fef3c7', color: '#92400e', borderTop: '1px solid #fde68a' }}>
@@ -3873,9 +4786,30 @@ export default function InboxPage() {
                                     Tài khoản của bạn chỉ có quyền xem cuộc hội thoại (Member).
                                 </div>
                             ) : getAssignedId(selectedConv) && getAssignedId(selectedConv) !== me?.user?.id ? (
-                                <div style={{ ...styles.closedBanner, background: '#fef3c7', color: '#92400e', borderTop: '1px solid #fde68a' }}>
-                                    <UserCheck size={14} style={{ marginRight: 6, flexShrink: 0 }} />
-                                    Cuộc hội thoại đang được {getAssignedName(selectedConv) || 'agent khác'} phụ trách. Bạn không thể nhắn tin.
+                                <div style={{
+                                    ...styles.closedBanner,
+                                    background: '#fef3c7',
+                                    color: '#92400e',
+                                    borderTop: '1px solid #fde68a',
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                    gap: 10,
+                                    flexWrap: 'wrap',
+                                    padding: '10px 14px',
+                                }}>
+                                    <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                                        <UserCheck size={14} style={{ flexShrink: 0 }} />
+                                        <span>Đang được <strong>{getAssignedName(selectedConv) || 'agent khác'}</strong> phụ trách.</span>
+                                    </div>
+                                    <Button
+                                        size="small"
+                                        type="primary"
+                                        onClick={() => handleAssign(selectedConv._id)}
+                                        style={{ background: '#d97706', borderColor: '#b45309', borderRadius: 8, fontSize: 12, fontWeight: 600 }}
+                                    >
+                                        Tiếp quản để nhắn tin
+                                    </Button>
                                 </div>
                             ) : (
                                 <div style={{ display: 'flex', flexDirection: 'column', width: '100%', flexShrink: 0 }}>
@@ -3902,13 +4836,14 @@ export default function InboxPage() {
                                             </button>
                                         </div>
                                     )}
-                                    {/* iMessage-style input bar */}
+                                    {/* Zalo PC-style input bar */}
                                     <div className="inbox-composer-shell" style={{
-                                        padding: '10px 12px',
                                         background: '#fff',
-                                        borderTop: '1px solid #f3f4f6',
+                                        borderTop: '1px solid #e5e7eb',
                                         flexShrink: 0,
                                         position: 'relative',
+                                        display: 'flex',
+                                        flexDirection: 'column',
                                     }}>
                                         {/* Knowledge Base Smart Suggest — above input */}
                                         <KnowledgeSuggestPanel
@@ -3942,7 +4877,8 @@ export default function InboxPage() {
                                                         { content: emoji, type: 'text', clientMessageId: crypto.randomUUID() }
                                                     ).then(res => {
                                                         if (res.data?.success) {
-                                                            setMessages(prev => prev.map(m => m._id === tempMsg._id ? res.data.data : m));
+                                                            const normalized = normalizeMsg(res.data.data);
+                                                            setMessages(prev => prev.map(m => m._id === tempMsg._id ? normalized : m));
                                                         }
                                                     }).catch(() => {
                                                         message.error('Gửi sticker thất bại');
@@ -3959,35 +4895,174 @@ export default function InboxPage() {
                                             style={{ display: 'none' }}
                                             accept="image/*,.pdf,.doc,.docx,.txt"
                                         />
+                                        {isInternalNoteMode && (
+                                            <div style={{
+                                                display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+                                                padding: '5px 12px', background: '#fefce8', border: '1px solid #fef08a',
+                                                borderRadius: 10, marginBottom: 6, fontSize: 12, color: '#854d0e', fontWeight: 650
+                                            }}>
+                                                <span>📝 Ghi chú nội bộ (Khách không nhìn thấy)</span>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setIsInternalNoteMode(false)}
+                                                    style={{ border: 'none', background: 'transparent', color: '#b45309', cursor: 'pointer', fontSize: 11, fontWeight: 700 }}
+                                                >
+                                                    Hủy
+                                                </button>
+                                            </div>
+                                        )}
+                                        {/* Zalo PC Upper Toolbar */}
                                         <div style={{
-                                            display: 'flex', alignItems: 'flex-end',
-                                            background: '#f3f4f6', borderRadius: 22,
-                                            padding: '4px 4px 4px 10px',
-                                            transition: 'all 0.2s',
-                                            border: '1.5px solid transparent',
-                                            gap: 2,
-                                        }}
-                                            onFocusCapture={e => { e.currentTarget.style.background = '#fff'; e.currentTarget.style.borderColor = '#6366f1'; }}
-                                            onBlurCapture={e => { e.currentTarget.style.background = '#f3f4f6'; e.currentTarget.style.borderColor = 'transparent'; }}
-                                        >
-                                            {/* Attachment button — inside the input bar */}
-                                            <button
-                                                onClick={() => fileInputRef.current?.click()}
-                                                style={{
-                                                    background: 'none', border: 'none', cursor: 'pointer',
-                                                    padding: '4px 2px', display: 'flex', alignItems: 'center',
-                                                    opacity: 0.5, transition: 'opacity 0.15s', flexShrink: 0,
-                                                    marginBottom: 4,
-                                                }}
-                                                onMouseEnter={e => e.currentTarget.style.opacity = '1'}
-                                                onMouseLeave={e => e.currentTarget.style.opacity = '0.5'}
-                                            >
-                                                <Paperclip size={18} color="#6b7280" />
-                                            </button>
-                                            {/* Macro button — subtle, inside input */}
+                                            display: 'flex',
+                                            alignItems: 'center',
+                                            gap: 4,
+                                            padding: '6px 12px 4px',
+                                            borderBottom: '1px solid #f1f5f9',
+                                            background: '#fff',
+                                        }}>
+                                            {/* 1. Sticker Picker */}
+                                            <Tooltip title="Gửi Sticker / Biểu cảm">
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setShowStickerPicker(prev => !prev)}
+                                                    style={{
+                                                        background: showStickerPicker ? '#e5efff' : 'transparent',
+                                                        border: 'none', cursor: 'pointer',
+                                                        padding: '5px 6px', borderRadius: 6, display: 'flex', alignItems: 'center',
+                                                        color: showStickerPicker ? '#0068ff' : '#475569',
+                                                        transition: 'all 0.15s',
+                                                    }}
+                                                    onMouseEnter={e => { if (!showStickerPicker) e.currentTarget.style.background = '#f1f5f9'; }}
+                                                    onMouseLeave={e => { if (!showStickerPicker) e.currentTarget.style.background = 'transparent'; }}
+                                                >
+                                                    <Smile size={19} />
+                                                </button>
+                                            </Tooltip>
+
+                                            {/* 2. Photo / Image */}
+                                            <Tooltip title="Gửi hình ảnh">
+                                                <button
+                                                    type="button"
+                                                    onClick={() => {
+                                                        if (fileInputRef.current) {
+                                                            fileInputRef.current.accept = 'image/*';
+                                                            fileInputRef.current.click();
+                                                        }
+                                                    }}
+                                                    style={{
+                                                        background: 'transparent', border: 'none', cursor: 'pointer',
+                                                        padding: '5px 6px', borderRadius: 6, display: 'flex', alignItems: 'center',
+                                                        color: '#475569', transition: 'all 0.15s',
+                                                    }}
+                                                    onMouseEnter={e => e.currentTarget.style.background = '#f1f5f9'}
+                                                    onMouseLeave={e => e.currentTarget.style.background = 'transparent'}
+                                                >
+                                                    <ImageIcon size={19} />
+                                                </button>
+                                            </Tooltip>
+
+                                            {/* 3. Attach File */}
+                                            <Tooltip title="Đính kèm tập tin">
+                                                <button
+                                                    type="button"
+                                                    onClick={() => {
+                                                        if (fileInputRef.current) {
+                                                            fileInputRef.current.accept = '*/*';
+                                                            fileInputRef.current.click();
+                                                        }
+                                                    }}
+                                                    style={{
+                                                        background: 'transparent', border: 'none', cursor: 'pointer',
+                                                        padding: '5px 6px', borderRadius: 6, display: 'flex', alignItems: 'center',
+                                                        color: '#475569', transition: 'all 0.15s',
+                                                    }}
+                                                    onMouseEnter={e => e.currentTarget.style.background = '#f1f5f9'}
+                                                    onMouseLeave={e => e.currentTarget.style.background = 'transparent'}
+                                                >
+                                                    <Paperclip size={19} />
+                                                </button>
+                                            </Tooltip>
+
+                                            {/* 4. Screenshot / Crop */}
+                                            <Tooltip title="Chụp ảnh màn hình (Dán ảnh trực tiếp bằng Ctrl+V)">
+                                                <button
+                                                    type="button"
+                                                    onClick={() => message.info('Dán ảnh trực tiếp vào ô chat bằng phím Ctrl+V')}
+                                                    style={{
+                                                        background: 'transparent', border: 'none', cursor: 'pointer',
+                                                        padding: '5px 6px', borderRadius: 6, display: 'flex', alignItems: 'center',
+                                                        color: '#475569', transition: 'all 0.15s',
+                                                    }}
+                                                    onMouseEnter={e => e.currentTarget.style.background = '#f1f5f9'}
+                                                    onMouseLeave={e => e.currentTarget.style.background = 'transparent'}
+                                                >
+                                                    <Crop size={19} />
+                                                </button>
+                                            </Tooltip>
+
+                                            {/* 5. Gửi Danh thiếp */}
+                                            <Tooltip title="Gửi danh thiếp">
+                                                <button
+                                                    type="button"
+                                                    onClick={() => message.info('Tính năng gửi danh thiếp')}
+                                                    style={{
+                                                        background: 'transparent', border: 'none', cursor: 'pointer',
+                                                        padding: '5px 6px', borderRadius: 6, display: 'flex', alignItems: 'center',
+                                                        color: '#475569', transition: 'all 0.15s',
+                                                    }}
+                                                    onMouseEnter={e => e.currentTarget.style.background = '#f1f5f9'}
+                                                    onMouseLeave={e => e.currentTarget.style.background = 'transparent'}
+                                                >
+                                                    <UserCheck size={19} />
+                                                </button>
+                                            </Tooltip>
+
+                                            {/* 6. Định dạng văn bản */}
+                                            <Tooltip title="Định dạng văn bản (Shift+Enter để xuống dòng)">
+                                                <button
+                                                    type="button"
+                                                    onClick={() => message.info('Nhấn Shift+Enter để xuống dòng khi nhập')}
+                                                    style={{
+                                                        background: 'transparent', border: 'none', cursor: 'pointer',
+                                                        padding: '5px 6px', borderRadius: 6, display: 'flex', alignItems: 'center',
+                                                        color: '#475569', transition: 'all 0.15s',
+                                                    }}
+                                                    onMouseEnter={e => e.currentTarget.style.background = '#f1f5f9'}
+                                                    onMouseLeave={e => e.currentTarget.style.background = 'transparent'}
+                                                >
+                                                    <Type size={19} />
+                                                </button>
+                                            </Tooltip>
+
+                                            {/* 7. Giao việc / Nhắc hẹn */}
+                                            <Tooltip title="Tạo nhắc hẹn / Việc cần làm">
+                                                <button
+                                                    type="button"
+                                                    onClick={() => message.info('Tính năng nhắc hẹn')}
+                                                    style={{
+                                                        background: 'transparent', border: 'none', cursor: 'pointer',
+                                                        padding: '5px 6px', borderRadius: 6, display: 'flex', alignItems: 'center',
+                                                        color: '#475569', transition: 'all 0.15s',
+                                                    }}
+                                                    onMouseEnter={e => e.currentTarget.style.background = '#f1f5f9'}
+                                                    onMouseLeave={e => e.currentTarget.style.background = 'transparent'}
+                                                >
+                                                    <CheckSquare size={19} />
+                                                </button>
+                                            </Tooltip>
+
+                                            {/* 8. Mẫu trả lời nhanh (Macro) */}
                                             <Popover
                                                 open={showMacroPopover}
-                                                onOpenChange={(open) => { setShowMacroPopover(open); if (!open) setMacroSearchText(''); }}
+                                                onOpenChange={(open) => {
+                                                    if (typeof window !== 'undefined' && window.innerWidth <= 900) {
+                                                        setShowMacroPopover(false);
+                                                        setShowMobileMacroSheet(true);
+                                                        return;
+                                                    }
+                                                    setShowMacroPopover(open);
+                                                    if (!open) setMacroSearchText('');
+                                                }}
                                                 trigger="click"
                                                 placement="topLeft"
                                                 content={
@@ -4083,34 +5158,89 @@ export default function InboxPage() {
                                                     </div>
                                                 }
                                             >
-                                                <button
-                                                    style={{
-                                                        background: 'none', border: 'none', cursor: 'pointer',
-                                                        padding: '4px 2px', display: 'flex', alignItems: 'center',
-                                                        opacity: 0.5, transition: 'opacity 0.15s', flexShrink: 0,
-                                                        marginBottom: 4,
-                                                    }}
-                                                    onMouseEnter={e => e.currentTarget.style.opacity = '1'}
-                                                    onMouseLeave={e => e.currentTarget.style.opacity = '0.5'}
-                                                >
-                                                    <Zap size={16} color="#6b7280" />
-                                                </button>
+                                                <Tooltip title="Mẫu trả lời nhanh (Macro)">
+                                                    <button
+                                                        type="button"
+                                                        onClick={(e) => {
+                                                            if (typeof window !== 'undefined' && window.innerWidth <= 900) {
+                                                                e.stopPropagation();
+                                                                setShowMobileMacroSheet(true);
+                                                            }
+                                                        }}
+                                                        style={{
+                                                            background: showMacroPopover ? '#e5efff' : 'transparent',
+                                                            border: 'none', cursor: 'pointer',
+                                                            padding: '5px 6px', borderRadius: 6, display: 'flex', alignItems: 'center',
+                                                            color: showMacroPopover ? '#0068ff' : '#475569',
+                                                            transition: 'all 0.15s',
+                                                        }}
+                                                        onMouseEnter={e => { if (!showMacroPopover) e.currentTarget.style.background = '#f1f5f9'; }}
+                                                        onMouseLeave={e => { if (!showMacroPopover) e.currentTarget.style.background = 'transparent'; }}
+                                                    >
+                                                        <Zap size={19} />
+                                                    </button>
+                                                </Tooltip>
                                             </Popover>
-                                            {/* Sticker picker button */}
-                                            <button
-                                                onClick={() => setShowStickerPicker(prev => !prev)}
-                                                style={{
-                                                    background: 'none', border: 'none', cursor: 'pointer',
-                                                    padding: '4px 2px', display: 'flex', alignItems: 'center',
-                                                    opacity: showStickerPicker ? 1 : 0.5, transition: 'opacity 0.15s', flexShrink: 0,
-                                                    marginBottom: 4,
+
+                                            {/* 9. Ghi chú nội bộ */}
+                                            <Tooltip title={isInternalNoteMode ? "Đang viết ghi chú nội bộ (Khách không thấy)" : "Chuyển sang Ghi chú nội bộ"}>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setIsInternalNoteMode(prev => !prev)}
+                                                    style={{
+                                                        background: isInternalNoteMode ? '#fef08a' : 'transparent',
+                                                        border: isInternalNoteMode ? '1px solid #facc15' : 'none',
+                                                        borderRadius: 6,
+                                                        cursor: 'pointer',
+                                                        padding: '5px 6px',
+                                                        display: 'flex',
+                                                        alignItems: 'center',
+                                                        color: isInternalNoteMode ? '#b45309' : '#475569',
+                                                        transition: 'all 0.15s',
+                                                    }}
+                                                    onMouseEnter={e => { if (!isInternalNoteMode) e.currentTarget.style.background = '#f1f5f9'; }}
+                                                    onMouseLeave={e => { if (!isInternalNoteMode) e.currentTarget.style.background = 'transparent'; }}
+                                                >
+                                                    <FileText size={19} />
+                                                </button>
+                                            </Tooltip>
+
+                                            <div style={{ flex: 1 }} />
+
+                                            {/* 10. More menu */}
+                                            <Dropdown
+                                                trigger={['click']}
+                                                menu={{
+                                                    items: [
+                                                        { key: 'hotkey', label: '⌨️ Phím tắt: Enter để gửi, Shift+Enter xuống dòng' },
+                                                        { key: 'macro-help', label: '⚡ Gõ / để chọn nhanh câu trả lời mẫu' },
+                                                    ]
                                                 }}
-                                                onMouseEnter={e => e.currentTarget.style.opacity = '1'}
-                                                onMouseLeave={e => { if (!showStickerPicker) e.currentTarget.style.opacity = '0.5'; }}
                                             >
-                                                <Smile size={18} color={showStickerPicker ? '#6366f1' : '#6b7280'} />
-                                            </button>
-                                            {/* Textarea — main input */}
+                                                <button
+                                                    type="button"
+                                                    style={{
+                                                        background: 'transparent', border: 'none', cursor: 'pointer',
+                                                        padding: '5px 6px', borderRadius: 6, display: 'flex', alignItems: 'center',
+                                                        color: '#64748b', transition: 'all 0.15s',
+                                                    }}
+                                                    onMouseEnter={e => e.currentTarget.style.background = '#f1f5f9'}
+                                                    onMouseLeave={e => e.currentTarget.style.background = 'transparent'}
+                                                >
+                                                    <MoreHorizontal size={19} />
+                                                </button>
+                                            </Dropdown>
+                                        </div>
+
+                                        {/* Zalo PC Flat Textarea + Send / ThumbsUp */}
+                                        <div style={{
+                                            position: 'relative',
+                                            display: 'flex',
+                                            alignItems: 'flex-end',
+                                            background: isInternalNoteMode ? '#fefce8' : '#fff',
+                                            padding: '8px 12px 8px 14px',
+                                            minHeight: 52,
+                                        }}>
                                             <div style={{ position: 'relative', flex: 1, minWidth: 0 }}>
                                                 {/* Macro shortcut suggestions dropdown */}
                                                 {showMacroSuggestions && (() => {
@@ -4174,12 +5304,12 @@ export default function InboxPage() {
                                                         width: '100%', border: 'none', outline: 'none',
                                                         background: 'transparent', resize: 'none',
                                                         fontSize: 14, lineHeight: '20px',
-                                                        padding: '4px 4px', minHeight: 28, maxHeight: 120,
-                                                        overflow: 'hidden',
-                                                        fontFamily: "var(--font-sans, 'Inter', -apple-system, sans-serif)",
-                                                        verticalAlign: 'middle',
+                                                        padding: '4px 0', minHeight: 28, maxHeight: 120,
+                                                        overflowY: 'auto',
+                                                        fontFamily: "var(--font-sans, 'Segoe UI', -apple-system, sans-serif)",
+                                                        color: '#081c36',
                                                     }}
-                                                    placeholder="Nhập tin nhắn..."
+                                                    placeholder={isInternalNoteMode ? "Nhập ghi chú nội bộ (khách không nhìn thấy)..." : (selectedConv ? `Nhập @, tin nhắn tới ${visitorName(selectedConv)}` : "Nhập tin nhắn...")}
                                                     rows={1}
                                                     defaultValue=""
                                                     onChange={(e) => {
@@ -4237,9 +5367,9 @@ export default function InboxPage() {
                                                             const target = e.target as HTMLTextAreaElement;
                                                             const start = target.selectionStart;
                                                             const end = target.selectionEnd;
-                                                        const curVal = getInputValue();
-                                                        const newValue = curVal.substring(0, start) + '\n' + curVal.substring(end);
-                                                        setInputValue(newValue);
+                                                            const curVal = getInputValue();
+                                                            const newValue = curVal.substring(0, start) + '\n' + curVal.substring(end);
+                                                            setInputValue(newValue);
                                                             setTimeout(() => {
                                                                 target.selectionStart = target.selectionEnd = start + 1;
                                                                 target.style.height = 'auto';
@@ -4252,39 +5382,98 @@ export default function InboxPage() {
                                                     }}
                                                     onPaste={(e) => {
                                                         const items = e.clipboardData?.items;
-                                                        if (!items) return;
-                                                        for (let i = 0; i < items.length; i++) {
-                                                            if (items[i].type.startsWith('image/')) {
-                                                                const file = items[i].getAsFile();
-                                                                if (file) {
-                                                                    e.preventDefault();
-                                                                    const dt = new DataTransfer();
-                                                                    dt.items.add(file);
-                                                                    if (fileInputRef.current) {
-                                                                        fileInputRef.current.files = dt.files;
-                                                                        fileInputRef.current.dispatchEvent(new Event('change', { bubbles: true }));
+                                                        if (items) {
+                                                            for (let i = 0; i < items.length; i++) {
+                                                                if (items[i].type.startsWith('image/')) {
+                                                                    const file = items[i].getAsFile();
+                                                                    if (file) {
+                                                                        e.preventDefault();
+                                                                        sendFile(file);
+                                                                        return;
                                                                     }
                                                                 }
-                                                                break;
                                                             }
+                                                        }
+                                                        const files = e.clipboardData?.files;
+                                                        if (files && files.length > 0 && files[0].type.startsWith('image/')) {
+                                                            e.preventDefault();
+                                                            sendFile(files[0]);
                                                         }
                                                     }}
                                                 />
                                             </div>
-                                            {/* Send button — integrated pill */}
-                                            <button
-                                                onClick={handleSend}
-                                                disabled={sending}
-                                                style={{
-                                                    width: 34, height: 34, borderRadius: 18,
-                                                    background: hasInputText ? '#6366f1' : '#e5e7eb',
-                                                    border: 'none', cursor: hasInputText ? 'pointer' : 'default',
-                                                    display: 'flex', alignItems: 'center', justifyContent: 'center',
-                                                    transition: 'all 0.2s', flexShrink: 0,
-                                                }}
-                                            >
-                                                <Send size={16} color={hasInputText ? '#fff' : '#9ca3af'} style={{ marginLeft: 1 }} />
-                                            </button>
+                                            {/* Send button or Thumbs-up button (Zalo PC style) */}
+                                            {hasInputText ? (
+                                                <button
+                                                    onClick={handleSend}
+                                                    disabled={sending}
+                                                    style={{
+                                                        padding: '6px 14px',
+                                                        borderRadius: 4,
+                                                        background: isInternalNoteMode ? '#f59e0b' : '#0068ff',
+                                                        color: '#fff',
+                                                        fontWeight: 600,
+                                                        fontSize: 13,
+                                                        border: 'none',
+                                                        cursor: 'pointer',
+                                                        display: 'inline-flex',
+                                                        alignItems: 'center',
+                                                        gap: 4,
+                                                        marginLeft: 8,
+                                                        flexShrink: 0,
+                                                        transition: 'all 0.15s',
+                                                    }}
+                                                >
+                                                    <span>GỬI</span>
+                                                    <Send size={13} />
+                                                </button>
+                                            ) : (
+                                                <Tooltip title="Gửi biểu cảm thích 👍">
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => {
+                                                            if (!selectedConvId || !workspaceId || sending) return;
+                                                            setSending(true);
+                                                            isAtBottomRef.current = true;
+                                                            const tempMsg: Message = {
+                                                                _id: 'tmp_' + Date.now(),
+                                                                conversationId: selectedConvId,
+                                                                sender: { type: 'agent', id: me?.user?.id || '', name: me?.user?.name || 'Agent' },
+                                                                content: '👍',
+                                                                type: 'text',
+                                                                createdAt: new Date().toISOString(),
+                                                            };
+                                                            setMessages(prev => [...prev, tempMsg]);
+                                                            httpClient.post(
+                                                                `/conversations/workspace/${workspaceId}/${selectedConvId}/messages`,
+                                                                { content: '👍', type: 'text', clientMessageId: crypto.randomUUID() }
+                                                            ).then(res => {
+                                                                if (res.data?.success) {
+                                                                    setMessages(prev => prev.map(m => m._id === tempMsg._id ? normalizeMsg(res.data.data) : m));
+                                                                }
+                                                            }).catch(() => {
+                                                                message.error('Gửi tin nhắn thất bại');
+                                                                setMessages(prev => prev.map(m => m._id === tempMsg._id ? { ...m, status: 'error' } : m));
+                                                            }).finally(() => setSending(false));
+                                                        }}
+                                                        disabled={sending}
+                                                        style={{
+                                                            width: 34, height: 34, borderRadius: 6,
+                                                            background: 'transparent',
+                                                            border: 'none', cursor: 'pointer',
+                                                            display: 'flex', alignItems: 'center', justifyContent: 'center',
+                                                            color: '#0068ff',
+                                                            marginLeft: 6,
+                                                            flexShrink: 0,
+                                                            transition: 'transform 0.15s',
+                                                        }}
+                                                        onMouseEnter={e => e.currentTarget.style.transform = 'scale(1.15)'}
+                                                        onMouseLeave={e => e.currentTarget.style.transform = 'scale(1)'}
+                                                    >
+                                                        <ThumbsUp size={20} />
+                                                    </button>
+                                                </Tooltip>
+                                            )}
                                         </div>
                                     </div>
                                 </div>
@@ -4301,8 +5490,185 @@ export default function InboxPage() {
                     )}
                 </div>
 
+                {/* ── Mobile Customer Profile Drawer ── */}
+                <Drawer
+                    title={
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                            <div style={{ position: 'relative' }}>
+                                {selectedConv?.visitorInfo?.avatar ? (
+                                    <img src={selectedConv.visitorInfo.avatar} alt="" style={{ width: 36, height: 36, borderRadius: 12, objectFit: 'cover' }} />
+                                ) : (
+                                    <div style={{ width: 36, height: 36, borderRadius: 12, background: 'linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', fontWeight: 700 }}>
+                                        {selectedConv ? visitorName(selectedConv).charAt(0).toUpperCase() : 'K'}
+                                    </div>
+                                )}
+                            </div>
+                            <div style={{ minWidth: 0, flex: 1 }}>
+                                <div style={{ fontWeight: 750, fontSize: 15, color: '#0f172a', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                    {selectedConv ? visitorName(selectedConv) : 'Khách hàng'}
+                                </div>
+                                <div style={{ fontSize: 11.5, color: '#64748b' }}>
+                                    Hồ sơ khách hàng & CRM
+                                </div>
+                            </div>
+                        </div>
+                    }
+                    placement="right"
+                    width="min(100vw, 420px)"
+                    open={showMobileProfileDrawer}
+                    onClose={() => setShowMobileProfileDrawer(false)}
+                    styles={{ body: { padding: 0 } }}
+                >
+                    {selectedConv && (
+                        <VisitorProfileSidebar
+                            workspaceId={workspaceId}
+                            visitorId={selectedConv?.visitorId || null}
+                            conversationTags={selectedConv?.tags || []}
+                            workspaceTags={workspaceTags}
+                            workspaceLabels={workspaceLabels}
+                            workspaceMembers={workspaceMembers}
+                            onAddTag={(tag) => !isMemberOnly && selectedConv && handleAddTag(selectedConv._id, tag)}
+                            onRemoveTag={(tag) => !isMemberOnly && selectedConv && handleRemoveTag(selectedConv._id, tag)}
+                            onAddNote={(content, mentionedUserIds) => {
+                                if (isMemberOnly || !selectedConv) return;
+                                addInternalNote.mutateAsync({ workspaceId: workspaceId as string, conversationId: selectedConv._id, content, mentionedUserIds })
+                                    .then(() => message.success('Ghi chú nội bộ đã thêm'))
+                                    .catch(() => message.error('Lỗi khi thêm ghi chú'));
+                            }}
+                            conversationMetadata={selectedConv?.metadata}
+                            conversationChannel={selectedConv?.channel}
+                            onUpdateMetadata={async (data) => {
+                                if (!selectedConv) return;
+                                try {
+                                    await httpClient.patch(`/conversations/workspace/${workspaceId}/${selectedConv._id}/metadata`, data);
+                                    setConversations(prev => prev.map(c =>
+                                        c._id === selectedConv._id
+                                            ? { ...c, metadata: { ...c.metadata, ...data } }
+                                            : c
+                                    ));
+                                    if (data.leadStage !== undefined) {
+                                        const stageLabels: Record<string, { label: string; icon: string }> = {
+                                            intake: { label: 'Tiếp nhận', icon: '📥' },
+                                            qualified: { label: 'Đạt chuẩn', icon: '✅' },
+                                            potential: { label: 'Khách tiềm năng', icon: '🔥' },
+                                            purchased: { label: 'Đã mua hàng', icon: '🛒' },
+                                            skipped: { label: 'Bỏ qua', icon: '⏭️' },
+                                        };
+                                        if (data.leadStage) {
+                                            const stage = stageLabels[data.leadStage] || { label: data.leadStage, icon: '📋' };
+                                            message.success({
+                                                content: `${stage.icon} Đã đánh dấu: ${stage.label}`,
+                                                duration: 3,
+                                            });
+                                        } else {
+                                            message.info('Đã xóa giai đoạn khách hàng');
+                                        }
+                                    }
+                                    if (data.isStarred !== undefined) {
+                                        message.success(data.isStarred ? '⭐ Đã đánh dấu quan trọng' : 'Đã bỏ đánh dấu quan trọng');
+                                    }
+                                } catch {
+                                    message.error('Lỗi khi cập nhật metadata');
+                                }
+                            }}
+                            messages={messages}
+                        />
+                    )}
+                </Drawer>
+
+                {/* ── Mobile Macro Drawer ── */}
+                <Drawer
+                    title={
+                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%' }}>
+                            <span style={{ fontWeight: 750, fontSize: 15, display: 'flex', alignItems: 'center', gap: 6 }}>
+                                <Zap size={16} color="#6366f1" /> Mẫu câu trả lời nhanh
+                            </span>
+                            <a
+                                href={`/workspace/${workspaceId}/settings?tab=templates`}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                style={{ fontSize: 12, color: '#6366f1', fontWeight: 600 }}
+                            >
+                                Quản lý
+                            </a>
+                        </div>
+                    }
+                    placement="bottom"
+                    height="75%"
+                    open={showMobileMacroSheet}
+                    onClose={() => { setShowMobileMacroSheet(false); setMacroSearchText(''); }}
+                    styles={{ body: { padding: '12px 16px', display: 'flex', flexDirection: 'column' } }}
+                >
+                    <Input
+                        size="large"
+                        placeholder="Tìm kiếm mẫu trả lời..."
+                        prefix={<Search size={16} color="#94a3b8" />}
+                        value={macroSearchText}
+                        onChange={e => setMacroSearchText(e.target.value)}
+                        allowClear
+                        style={{ borderRadius: 10, marginBottom: 12 }}
+                    />
+                    <div style={{ overflowY: 'auto', flex: 1 }}>
+                        {(() => {
+                            const q = macroSearchText.toLowerCase().trim();
+                            const filtered = q
+                                ? macros.filter(m => m.title.toLowerCase().includes(q) || m.content.toLowerCase().includes(q) || m.shortcut?.toLowerCase().includes(q) || m.category?.toLowerCase().includes(q))
+                                : macros;
+                            if (filtered.length === 0) return <Empty description={macros.length === 0 ? 'Chưa có macro' : 'Không tìm thấy'} image={Empty.PRESENTED_IMAGE_SIMPLE} style={{ padding: '20px 0' }} />;
+                            return ['team', 'personal'].map(scope => {
+                                const scopeMacros = filtered.filter(m => m.scope === scope);
+                                if (scopeMacros.length === 0) return null;
+                                return (
+                                    <div key={scope} style={{ marginBottom: 12 }}>
+                                        <div style={{ fontSize: 11, fontWeight: 750, color: '#94a3b8', textTransform: 'uppercase', padding: '4px 6px', letterSpacing: 0.5 }}>
+                                            {scope === 'team' ? 'Dành cho nhóm' : 'Cá nhân'}
+                                        </div>
+                                        {scopeMacros.map(m => (
+                                            <div
+                                                key={m._id}
+                                                onClick={() => {
+                                                    const visitor = selectedConv?.visitorInfo;
+                                                    const vName = visitor?.name || visitor?.email || 'Khách';
+                                                    const agentName = me?.user?.name || 'Agent';
+                                                    const now = new Date();
+                                                    const channel = selectedConv?.channel || 'widget';
+                                                    const filled = m.content
+                                                        .replace(/\{\{customer_name\}\}/g, vName)
+                                                        .replace(/\{\{agent_name\}\}/g, agentName)
+                                                        .replace(/\{\{order_id\}\}/g, '[order_id]')
+                                                        .replace(/\{\{date\}\}/g, now.toLocaleDateString('vi-VN'))
+                                                        .replace(/\{\{time\}\}/g, now.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }))
+                                                        .replace(/\{\{channel\}\}/g, channel);
+                                                    setInputValue(getInputValue() + filled);
+                                                    setShowMobileMacroSheet(false);
+                                                    setMacroSearchText('');
+                                                    httpClient.post(`/macros/workspace/${workspaceId}/${m._id}/use`).catch(() => {});
+                                                    chatInputRef.current?.focus();
+                                                }}
+                                                style={{
+                                                    padding: '10px 12px', cursor: 'pointer', borderRadius: 10,
+                                                    border: '1px solid #edf2f7', background: '#fff', marginBottom: 8,
+                                                    boxShadow: '0 1px 2px rgba(0,0,0,0.03)'
+                                                }}
+                                            >
+                                                <div style={{ fontWeight: 650, fontSize: 13.5, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                                                    <span>{m.title}</span>
+                                                    {m.shortcut && <Tag color="purple" style={{ fontSize: 10, padding: '0 6px', borderRadius: 4 }}>{m.shortcut}</Tag>}
+                                                </div>
+                                                <div style={{ fontSize: 12, color: '#64748b', marginTop: 4, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
+                                                    {m.content}
+                                                </div>
+                                            </div>
+                                        ))}
+                                    </div>
+                                );
+                            });
+                        })()}
+                    </div>
+                </Drawer>
+
                 {/* Visitor Profile Sidebar */}
-                {selectedConvId && (
+                {selectedConvId && showRightSidebar && (
                     <div className="visitor-profile-sidebar" style={{
                         width: 340,
                         flexShrink: 0,
@@ -4370,125 +5736,7 @@ export default function InboxPage() {
                 )}
             </div>
 
-            {/* Responsive CSS */}
-            <style jsx global>{`
-                .inbox-sidebar { display: flex !important; }
-                .inbox-chat-panel { display: flex !important; }
-                .mobile-back-btn { display: none !important; }
 
-                @media (min-width: 769px) {
-                    .inbox-sidebar {
-                        flex: 0 0 340px !important;
-                        min-width: 320px !important;
-                    }
-                }
-
-                .msg-row:hover .msg-actions {
-                    opacity: 1 !important;
-                }
-
-                /* Medium screens — hide visitor sidebar to give chat more room */
-                @media (max-width: 1400px) {
-                    .visitor-profile-sidebar {
-                        display: none !important;
-                    }
-                }
-
-                @media (max-width: 768px) {
-                    .inbox-workbench {
-                        height: 100dvh !important;
-                        min-height: 100dvh !important;
-                        background: #f8fafc !important;
-                    }
-                    .inbox-sidebar {
-                        width: 100% !important;
-                        min-width: 100% !important;
-                        max-width: 100% !important;
-                        border-right: none !important;
-                        height: 100dvh !important;
-                        background: #f8fafc !important;
-                    }
-                    .inbox-chat-panel {
-                        width: 100% !important;
-                        position: absolute !important;
-                        inset: 0 !important;
-                        z-index: 10 !important;
-                        height: 100dvh !important;
-                        border-radius: 0 !important;
-                    }
-                    .inbox-sidebar-header,
-                    .inbox-chat-header {
-                        padding: 10px 12px !important;
-                        min-height: 58px !important;
-                        background: rgba(255, 255, 255, 0.96) !important;
-                        backdrop-filter: blur(16px);
-                    }
-                    .inbox-search-area {
-                        padding: 10px 12px !important;
-                    }
-                    .inbox-conversation-list {
-                        padding: 0 8px 92px !important;
-                    }
-                    .inbox-messages-area {
-                        padding: 14px 12px 18px !important;
-                        background:
-                            radial-gradient(circle at 16px 16px, rgba(99, 102, 241, 0.06) 0 1px, transparent 1px),
-                            #f8fafc !important;
-                        background-size: 22px 22px !important;
-                    }
-                    .inbox-composer-shell {
-                        padding: 8px 10px max(12px, env(safe-area-inset-bottom)) !important;
-                        background: rgba(255, 255, 255, 0.96) !important;
-                        backdrop-filter: blur(16px);
-                    }
-                    .inbox-ai-copilot-bar {
-                        margin: 0 8px !important;
-                        padding: 8px 10px !important;
-                        min-height: 62px !important;
-                        flex-wrap: nowrap !important;
-                        gap: 8px !important;
-                        border-bottom-left-radius: 12px !important;
-                        border-bottom-right-radius: 12px !important;
-                    }
-                    .inbox-ai-copilot-lead {
-                        min-width: 0 !important;
-                        gap: 8px !important;
-                        overflow: hidden !important;
-                    }
-                    .inbox-ai-copilot-title {
-                        min-width: 0 !important;
-                        gap: 5px !important;
-                        font-size: 12px !important;
-                    }
-                    .inbox-ai-copilot-text {
-                        max-width: calc(100vw - 180px) !important;
-                        white-space: nowrap !important;
-                        overflow: hidden !important;
-                        text-overflow: ellipsis !important;
-                        font-size: 11px !important;
-                    }
-                    .inbox-ai-copilot-actions {
-                        flex: 0 0 auto !important;
-                        flex-wrap: nowrap !important;
-                        gap: 5px !important;
-                    }
-                    .inbox-ai-copilot-chip,
-                    .inbox-ai-config-button {
-                        display: none !important;
-                    }
-                    .mobile-back-btn {
-                        display: inline-flex !important;
-                    }
-                    .visitor-profile-sidebar {
-                        display: none !important;
-                    }
-                }
-
-                @media (max-width: 380px) {
-                    .inbox-ai-copilot-text { max-width: calc(100vw - 166px) !important; }
-                    .inbox-ai-copilot-title > span { display: none !important; }
-                }
-            `}</style>
 
             {/* ── Forward/Broadcast Modal ── */}
             <Modal
@@ -5015,14 +6263,14 @@ const styles: Record<string, React.CSSProperties> = {
         transition: 'all .15s ease',
     },
     convItemActive: {
-        background: 'var(--color-primary-bg, #eef2ff)',
-        borderLeft: '3px solid var(--color-primary, #6366f1)',
+        background: '#e5efff',
+        borderLeft: '3px solid #0068ff',
     },
     convAvatar: {
-        width: 42,
-        height: 42,
-        borderRadius: 14,
-        background: 'linear-gradient(135deg, var(--color-primary-50, #eef2ff) 0%, #f5f3ff 100%)',
+        width: 48,
+        height: 48,
+        borderRadius: '50%',
+        background: '#e5efff',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
@@ -5173,42 +6421,49 @@ const styles: Record<string, React.CSSProperties> = {
     messagesArea: {
         flex: 1,
         overflowY: 'auto' as const,
-        padding: '20px 24px',
+        padding: '16px 20px',
         minHeight: 0,
-        background: 'var(--color-bg-soft, #f8fafc)',
+        background: '#eef0f3',
     },
     msgRow: {
         display: 'flex',
-        marginBottom: 10,
+        marginBottom: 4,
     },
     msgBubble: {
-        padding: '12px 16px',
-        borderRadius: 18,
+        padding: '8px 12px',
+        borderRadius: 8,
         fontSize: 14,
-        lineHeight: 1.55,
+        lineHeight: 1.45,
         wordBreak: 'break-word' as const,
+        width: 'fit-content' as const,
+        maxWidth: '100%',
     },
     msgAgent: {
-        background: 'var(--gradient-primary, #6366f1)',
-        color: '#fff',
-        borderBottomRightRadius: 6,
-        boxShadow: '0 2px 8px rgba(99, 102, 241, 0.2)',
+        background: '#e5efff',
+        color: '#081c36',
+        borderRadius: 8,
+        boxShadow: '0 1px 2px rgba(0,0,0,0.05)',
+        border: 'none',
     },
     msgVisitor: {
-        background: 'var(--color-bg, #fff)',
-        border: '1px solid var(--color-border, #e2e8f0)',
-        color: 'var(--color-text, #1e293b)',
-        borderBottomLeftRadius: 6,
-        boxShadow: '0 1px 3px rgba(0,0,0,0.03)',
+        background: '#ffffff',
+        border: '1px solid rgba(0,0,0,0.06)',
+        color: '#081c36',
+        borderRadius: 8,
+        boxShadow: '0 1px 2px rgba(0,0,0,0.05)',
     },
     systemMsg: {
         textAlign: 'center' as const,
-        color: 'var(--color-text-muted, #94a3b8)',
+        color: '#ffffff',
         fontSize: 12,
-        padding: '8px 0',
+        padding: '2px 12px',
+        background: '#bcc5cf',
+        borderRadius: 12,
+        display: 'inline-block',
+        margin: '10px auto',
     },
     msgTime: {
-        fontSize: 10,
+        fontSize: 11,
         opacity: 0.65,
         marginTop: 4,
         textAlign: 'right' as const,

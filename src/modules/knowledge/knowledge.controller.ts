@@ -147,6 +147,18 @@ export const knowledgeController = {
     }),
 
     /**
+     * POST /:workspaceId/knowledge/mine-history
+     * Mine knowledge from chat history
+     */
+    mineHistory: expressAsyncHandler(async (req: Request, res: Response) => {
+        const { workspaceId } = req.params;
+        const limit = req.body.limit ? Number(req.body.limit) : 40;
+        const { knowledgeMinerService } = await import('./knowledge-miner.service');
+        const result = await knowledgeMinerService.mineFromChatHistory(workspaceId as string, limit);
+        res.json({ success: true, data: result });
+    }),
+
+    /**
      * DELETE /:workspaceId/knowledge/:id
      * Delete entry
      */

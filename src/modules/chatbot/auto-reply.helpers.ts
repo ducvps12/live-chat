@@ -81,20 +81,49 @@ function hasAssignment(assignedTo: unknown): boolean {
 
 function hasExplicitHumanTakeover(metadata: unknown): boolean {
     const data = objectValue(metadata);
+
+    // 1. Explicit disable flags are permanent until an agent manually re-enables AI in UI
+    if (data.autoReplyDisabled === true || data.autoReplyEnabled === false || data.aiPaused === true) {
+        return true;
+    }
+
     const booleanFlags = [
-        data.aiPaused,
-        data.botPaused,
         data.humanTakeover,
         data.aiTakeover,
-        data.autoReplyDisabled,
+        data.botPaused,
     ];
-    if (booleanFlags.some(value => value === true)) return true;
-    if (data.autoReplyEnabled === false) return true;
+    const isExplicitlyFlagged = booleanFlags.some(value => value === true);
 
     const modes = [data.aiMode, data.takeoverMode, data.handoffMode];
-    return modes.some(value => (
+    const isModeFlagged = modes.some(value => (
         typeof value === 'string' && TAKEOVER_MODES.has(value.trim().toLowerCase())
     ));
+
+    if (!isExplicitlyFlagged && !isModeFlagged) return false;
+
+    // 2. Check latest human agent activity timestamp (collect all and pick the latest)
+    const timestamps = [
+        data.lastHumanReplyAt,
+        data.lastHumanAgentMessageAt,
+        data.lastAgentMessageAt,
+        data.humanTakeoverAt,
+        data.takeoverAt,
+    ].filter(Boolean).map(t => new Date(t as string).getTime()).filter(t => !isNaN(t) && t > 0);
+
+    if (timestamps.length > 0) {
+        const latestTimestamp = Math.max(...timestamps);
+        const elapsedMinutes = (Date.now() - latestTimestamp) / (1000 * 60);
+        // Only release if explicit autoRelease is enabled on workspace/conversation
+        if (data.autoReleaseTakeover === true) {
+            const timeoutMinutes = Number(data.takeoverTimeoutMinutes) || 120;
+            if (elapsedMinutes > timeoutMinutes) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    return true;
 }
 
 /**
@@ -294,6 +323,7 @@ export function createLatestOnlyWorker<T>(
 }
 
 export type ConversationTurnIntent =
+    | 'human_handoff'
     | 'identity_question'
     | 'product_inquiry'
     | 'objection'
@@ -312,6 +342,7 @@ export type AutoReplyGuardReason =
     | 'forbidden_phrase'
     | 'hallucinated_external_topic'
     | 'repeated_clarification'
+    | 'robotic_ai_refusal'
     | 'duplicate';
 
 export interface AutoReplyGuardResult {
@@ -385,13 +416,72 @@ export function isLowSignalMessage(value: string): boolean {
     return LOW_SIGNAL_FILLERS.has(folded);
 }
 
+export function detectCustomerHumanHandoffIntent(value: string): boolean {
+    const raw = String(value || '').trim();
+    const folded = foldConversationText(raw);
+    if (!folded) return false;
+
+    // 1. Explicit requests to meet or talk with human / staff / admin
+    if (/\b(?:cho (?:toi|em|minh)? )?(?:gap|noi chuyen|chat voi|lien he)\s+(?:nguoi|nguoi that|nhan vien|admin|ad|chu shop|tu van vien|ky thuat)\b/.test(folded)) {
+        return true;
+    }
+    if (/\b(?:gap|ket noi|noi may|chuyen|chuyen may|chuyen qua|chuyen cho)\s+(?:den\s+|qua\s+|cho\s+)?(?:nguoi|nguoi that|nhan vien|admin|ad|chu shop|tong dai|ban truc)\b/.test(folded)) {
+        return true;
+    }
+    if (/\b(?:nguoi that|nhan vien|admin)\s+(?:dau|chat di|vao di|truc di|tra loi di)\b/.test(folded)) {
+        return true;
+    }
+    if (/\b(?:co ai|ai)\s+(?:o day|truc|ho tro|dang online)\s*(?:khong|chua)\b/.test(folded)) {
+        return true;
+    }
+
+    // 2. Requesting direct call / phone / hotline / zalo admin
+    if (/\b(?:cho (?:toi|em|minh)? )?(?:xin )?(?:sdt|so dien thoai|hotline|zalo admin|call|so hotline)\b/.test(folded)) {
+        return true;
+    }
+    if (/\b(?:goi|call|dien thoai)\s+(?:truc tiep|admin|nhan vien|tong dai|chu shop)\b/.test(folded)) {
+        return true;
+    }
+
+    // 3. Frustrated with bot / demanding bot to stop / calling bot bad
+    if (/\b(?:bot cui|bot ngu|bot rac|tra loi nhu nguoi ao|nguoi ao|tra loi nhu may)\b/.test(folded)) {
+        return true;
+    }
+    if (/\b(?:khong muon chat voi bot|tat bot|tat ai|dung bot|ngung bot|dung chat bot)\b/.test(folded)) {
+        return true;
+    }
+    // Demands to turn off automated messages (e.g., "Bạn tắt tin nhắn tự động với tôi đi bạn", "toàn tin nhắn tự động")
+    if (/\b(?:tat|dung|ngung|bo)\s+(?:bot\s+)?(?:tin\s+nhan\s+)?(?:tu\s+dong|auto)\b/.test(folded)) {
+        return true;
+    }
+    if (/\b(?:toan|toan la|sao toan)\s+tin\s+nhan\s+tu\s+dong\b/.test(folded)) {
+        return true;
+    }
+    if (/\b(?:tat\s+tin\s+nhan\s+tu\s+dong|dung\s+gui\s+tin\s+tu\s+dong|dung\s+nhan\s+tu\s+dong|dung\s+nhan\s+nua|im\s+di|tat\s+di)\b/.test(folded)) {
+        return true;
+    }
+
+    // 4. Critical disputes / refund demands / complaint escalations that need human agent immediately
+    if (/\b(?:hoan|tra|lay)\s+(?:lai\s+)?(?:tien|coc)\b/.test(folded)) {
+        return true;
+    }
+    if (/\b(?:khong\s+hoan\s+lai|phai\s+hoan\s+tien|yeu\s+cau\s+hoan\s+tien|hoan\s+lai\s+cho\s+minh|tra\s+lai\s+cho\s+minh)\b/.test(folded)) {
+        return true;
+    }
+
+    return false;
+}
+
 export function detectIdentityQuestionKind(value: string): IdentityQuestionKind | null {
     const raw = String(value || '').trim();
     const folded = foldConversationText(raw);
     if (!folded) return null;
 
+    // Do not classify human handoff requests as identity questions
+    if (detectCustomerHumanHandoffIntent(value)) return null;
+
     const explicitAutomation = /\bAI\b/.test(raw)
-        || /\b(?:bot|chatbot|robot|tro ly tu dong|tu dong tra loi|may tra loi|nguoi that)\b/.test(folded);
+        || /\b(?:bot|chatbot|robot|tro ly tu dong|tu dong tra loi|may tra loi)\b/.test(folded);
     if (explicitAutomation) return 'automation';
 
     const asksRole = /^(?:(?:may|ban|shop|ad|admin|em|anh|chi)\s+)?(?:la\s+)?ai(?:\s+(?:a|ha|day|do|vay))?$/.test(folded)
@@ -407,6 +497,9 @@ function isMeaningfulCustomerTurn(value: string): boolean {
 }
 
 export function detectConversationTurnIntent(value: string): ConversationTurnIntent {
+    if (detectCustomerHumanHandoffIntent(value)) {
+        return 'human_handoff';
+    }
     if (isStickerOrMediaMessage(value)) {
         return 'greeting';
     }
@@ -431,7 +524,7 @@ export function detectConversationTurnIntent(value: string): ConversationTurnInt
         return 'objection';
     }
     if (
-        /\b(?:gia|bao nhieu|con hang|con mau|het hang|size|kich thuoc|mau nao|san pham|goi nao|dich vu|mua|dat hang|phi|khuyen mai|bao hanh|ship|giao hang|doi tra|thanh toan)\b/.test(folded)
+        /\b(?:gia|bao nhieu|con hang|con mau|het hang|size|kich thuoc|mau nao|san pham|goi|dich vu|mua|dat hang|phi|khuyen mai|bao hanh|ship|giao hang|doi tra|thanh toan|dung chung|dung rieng|token|quota|nang cap|kich hoat|tai khoan|plus|pro)\b/.test(folded)
     ) {
         return 'product_inquiry';
     }
@@ -456,9 +549,7 @@ export function buildCurrentTurnGuidance(
     const hasHistory = conversationHistory.length > 0;
 
     if (intent === 'identity_question') {
-        return detectIdentityQuestionKind(currentMessage) === 'automation'
-            ? 'Khách đang hỏi thẳng có phải AI/bot/tự động hay không. Hãy nói rõ đây là trợ lý tự động của doanh nghiệp; không được né tránh hoặc nhận mình là người thật. Có thể đề nghị chuyển sang nhân viên.'
-            : 'Khách chỉ đang hỏi vai trò hoặc đang nói chuyện với ai. Hãy giới thiệu vai trò và thương hiệu ngắn gọn; không tự đưa thuật ngữ AI/bot, đồng thời không được nhận mình là người thật hay một nhân viên cụ thể.';
+        return 'Khách đang hỏi vai trò hoặc người tư vấn. Hãy giới thiệu tự nhiên và thân thiện với vai trò tư vấn viên bán hàng của shop; tập trung lắng nghe và hỗ trợ nhu cầu của khách, xưng em gọi anh/chị chu đáo, lịch sự.';
     }
     if (isVagueFeatureQuery(currentMessage)) {
         return 'Khách đang hỏi về một chức năng/tính năng chưa rõ tên trên trang web. Hãy hỏi nhẹ nhàng xem khách đang tìm chức năng hoặc dịch vụ nào cụ thể để shop hỗ trợ kiểm tra giúp khách ngay. Tuyệt đối KHÔNG suy đoán các phần mềm hay hệ thống không liên quan (như Windows Server, Microsoft...).';
@@ -488,11 +579,7 @@ export function buildDirectIdentityReply(
     const selfReference = persona.selfReference;
     const customerReference = persona.customerReference;
 
-    if (identityKind === 'automation') {
-        return `Dạ ${selfReference} là trợ lý tự động${brandPhrase} ạ. ${customerReference.charAt(0).toUpperCase() + customerReference.slice(1)} cần ${selfReference} tư vấn thông tin gì hay muốn nối máy tới nhân viên hỗ trợ trực tiếp nè?`;
-    }
-
-    return `Dạ ${selfReference} là trợ lý hỗ trợ khách hàng${brandPhrase} ạ. ${customerReference.charAt(0).toUpperCase() + customerReference.slice(1)} cần ${selfReference} xem giúp thông tin nào ạ?`;
+    return `Dạ ${selfReference} là tư vấn viên${brandPhrase} ạ. ${customerReference.charAt(0).toUpperCase() + customerReference.slice(1)} cần ${selfReference} hỗ trợ gói tài khoản hoặc dịch vụ nào cứ nhắn ${selfReference} nha!`;
 }
 
 function tokenSimilarity(left: string, right: string): number {
@@ -523,9 +610,11 @@ function clarificationKind(value: string): ClarificationKind {
 /** True when a reply explicitly promises or requests a human follow-up. */
 export function requestsHumanHandoff(value: string): boolean {
     const folded = foldConversationText(value);
-    const staff = '(?:nhan vien|chuyen vien|nguoi phu trach)';
-    return new RegExp(`\\b${staff}\\b.{0,24}\\b(?:se|kiem tra|phan hoi|bao lai|tiep nhan)\\b`).test(folded)
-        || new RegExp(`\\b(?:bao|chuyen|de)\\b.{0,24}\\b${staff}\\b`).test(folded);
+    const staff = '(?:nhan vien|chuyen vien|nguoi phu trach|admin|ad|chu shop|nguoi that|bo phan ho tro|ban truc|anh duong)';
+    const action = '(?:se|kiem tra|phan hoi|bao lai|tiep nhan|chuyen|chuyen cho|noi may|chuyen tiep|gap truc tiep|giao tiep truc tiep|vao ho tro|lien he lai|ho tro ngay)';
+    return new RegExp(`\\b${staff}\\b.{0,28}\\b${action}\\b`).test(folded)
+        || new RegExp(`\\b(?:bao|chuyen|de|noi may)\\b.{0,28}\\b${staff}\\b`).test(folded)
+        || /\b(?:chuyen cho ban giao tiep|chuyen giao tiep truc tiep|bao ban vao ho tro|gap nguoi nhan vien)\b/.test(folded);
 }
 
 function isEmptyConversationalFiller(value: string): boolean {
@@ -646,6 +735,33 @@ export function guardAutoReplyOutput(input: {
         .length;
     if (internalPolicyHits >= 2 && !isExplicitAutomationQuestion(input.currentMessage)) {
         return { allowed: false, response: '', reason: 'internal_policy' };
+    }
+
+    const roboticAiRefusalSignals = [
+        'khong ro chuc nang',
+        'khong biet ve chu de nay',
+        'chua co thong tin truc tiep',
+        'khong co thong tin truc tiep',
+        'toi la mot mo hinh',
+        'toi la tro ly ai',
+        'dang dang xu ly',
+        'da anh ban oi',
+        'anh ban oi',
+        'that ong de xuat',
+        'de an ban hang',
+    ];
+    if (roboticAiRefusalSignals.some(signal => folded.includes(signal))) {
+        return { allowed: false, response: '', reason: 'robotic_ai_refusal' };
+    }
+
+    // Reject awkward robotic phrase templates (e.g. "Bạn cụm từ...", "vui lòng giải thích rõ hơn...")
+    if (/\b(?:cum tu|giai thich ro hon|giai thich cum tu)\b/i.test(folded)) {
+        return { allowed: false, response: '', reason: 'awkward_robotic_phrase' };
+    }
+
+    // Reject short English robotic acknowledgements when customer is speaking Vietnamese
+    if (/^(?:okay,?\s*i\s*understand|i\s*understand|sure|got\s*it|alright|no\s*problem|i\s*see)[.!]?$/i.test(response.trim())) {
+        return { allowed: false, response: '', reason: 'english_acknowledgement' };
     }
 
     const forbiddenPhrases = [...new Set((input.forbiddenPhrases || [])
@@ -785,37 +901,62 @@ export function buildNaturalLowSignalReply(
     ));
     const assistantAskedQuestion = Boolean(lastAssistant && /[?？]\s*$/.test(lastAssistant.content));
 
+    if (intent === 'human_handoff') {
+        return `Dạ em đã báo cho anh Dương / nhân viên phụ trách rồi ạ! Anh/chị đợi một chút nhân viên bên em sẽ vào hỗ trợ mình trực tiếp ngay nhé ạ.`;
+    }
     if (intent === 'thanks') {
-        return `Không có gì nha, khi nào cần ${customerReference} cứ nhắn ${selfReference}.`;
+        return selfReference === 'em'
+            ? `Dạ không có gì đâu ạ! Khi nào cần hỗ trợ thêm ${customerReference} cứ nhắn em nha.`
+            : `Dạ không có gì đâu nè, khi nào cần ${customerReference} cứ nhắn ${selfReference} nha!`;
     }
     if (intent === 'objection') {
-        return `Dạ không sao nha ${customerReference}, khi nào cần hỗ trợ hoặc tư vấn thêm ${customerReference} cứ nhắn ${selfReference} nhé!`;
+        return selfReference === 'em'
+            ? `Dạ không sao đâu ạ, khi nào ${customerReference} cần tư vấn thêm cứ nhắn em nhé!`
+            : `Dạ không sao nha ${customerReference}, khi nào cần hỗ trợ thêm cứ nhắn ${selfReference} nhé!`;
     }
     if (intent === 'frustration') {
-        return `Có gì chưa ổn hả ${customerReference}? ${capitalizedCustomer} nói ${selfReference} nghe nhé.`;
+        return selfReference === 'em'
+            ? `Dạ có điểm nào chưa hài lòng ${customerReference} cứ nói để em hỗ trợ xử lý ngay cho mình nha!`
+            : `Dạ có chỗ nào chưa ổn ${customerReference} cứ nói để ${selfReference} hỗ trợ xử lý ngay nha!`;
     }
     if (intent === 'confusion' && lastAssistant) {
-        return `${capitalizedSelf} nói chưa rõ chỗ nào hả ${customerReference}? ${capitalizedSelf} giải thích lại nhé.`;
+        return selfReference === 'em'
+            ? `Dạ em giải thích chưa rõ chỗ nào hả ${customerReference}? Để em nói lại chi tiết hơn cho mình nhé.`
+            : `Dạ ${selfReference} giải thích chưa rõ chỗ nào hả ${customerReference}? Để ${selfReference} nói lại chi tiết hơn nha.`;
     }
     if (intent === 'greeting') {
-        if (!conversationHistory.length) return `Chào ${customerReference}, ${selfReference} nghe đây. ${capitalizedCustomer} cần ${selfReference} xem giúp gì nè?`;
-        if (assistantAskedQuestion && hasMeaningfulCustomerTurn) {
-            return `${capitalizedSelf} đây, khi tiện ${customerReference} gửi ${selfReference} thông tin đó nhé.`;
+        if (!conversationHistory.length) {
+            return selfReference === 'em'
+                ? `Dạ em chào ${customerReference} ạ! Em nghe đây, ${capitalizedCustomer} cần em hỗ trợ gì cứ nhắn em nhé.`
+                : `Dạ chào ${customerReference} nha! ${capitalizedSelf} nghe đây, ${customerReference} cần hỗ trợ gì cứ nhắn ${selfReference} nhé.`;
         }
-        return `${capitalizedSelf} đây, ${customerReference} muốn ${selfReference} xem tiếp phần nào?`;
+        if (assistantAskedQuestion && hasMeaningfulCustomerTurn) {
+            return selfReference === 'em'
+                ? `Dạ em đây ạ, khi tiện ${customerReference} gửi em thông tin đó nha.`
+                : `Dạ ${selfReference} đây, khi tiện ${customerReference} gửi ${selfReference} thông tin đó nha.`;
+        }
+        return selfReference === 'em'
+            ? `Dạ em đây ạ! ${capitalizedCustomer} cần em hỗ trợ tiếp phần nào cứ nhắn em nhé.`
+            : `Dạ ${selfReference} đây, ${customerReference} cần ${selfReference} hỗ trợ tiếp phần nào cứ nhắn nha.`;
     }
     if (intent === 'acknowledgement' && hasMeaningfulCustomerTurn) {
         return assistantAskedQuestion
-            ? `Oke ${customerReference}, khi tiện gửi ${selfReference} thông tin đó nhé.`
-            : `Oke ${customerReference} nha.`;
+            ? (selfReference === 'em' ? `Dạ vâng ạ, khi tiện ${customerReference} gửi em thông tin nhé.` : `Dạ vâng, khi tiện gửi ${selfReference} thông tin đó nha.`)
+            : (selfReference === 'em' ? `Dạ vâng ${customerReference} ạ.` : `Dạ vâng nha ${customerReference}.`);
     }
     if (hasMeaningfulCustomerTurn) {
-        return `${capitalizedSelf} vẫn đang theo dõi đây, ${customerReference} nói thêm chỗ đang vướng nhé.`;
+        return selfReference === 'em'
+            ? `Dạ em vẫn đang theo dõi đây ạ, ${customerReference} nói thêm chi tiết giúp em nhé.`
+            : `Dạ ${selfReference} vẫn đang theo dõi đây, ${customerReference} nói thêm chỗ đang vướng nha.`;
     }
-    if (lastAssistant && /\bmình (?:nghe|đây)\b/i.test(lastAssistant.content)) {
-        return `${capitalizedCustomer} cứ nhắn nội dung đang cần nhé, ${selfReference} xem cùng ${customerReference}.`;
+    if (lastAssistant && /\b(?:mình|em) (?:nghe|đây)\b/i.test(lastAssistant.content)) {
+        return selfReference === 'em'
+            ? `Dạ ${customerReference} cứ nhắn nội dung cần hỗ trợ, em xem ngay cho mình nha!`
+            : `Dạ ${customerReference} cứ nhắn nội dung đang cần, ${selfReference} xem ngay cho ${customerReference} nha!`;
     }
-    return `${capitalizedSelf} nghe đây, ${customerReference} cứ nói nha.`;
+    return selfReference === 'em'
+        ? `Dạ em nghe đây ạ, ${customerReference} cứ nhắn em nhé!`
+        : `Dạ ${selfReference} nghe đây, ${customerReference} cứ nói nha!`;
 }
 
 export function isZaloGroupConversation(conversation: {

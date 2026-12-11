@@ -1,6 +1,7 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { Spin, Modal, message } from 'antd';
+import { Spin, Modal, Form, Input, Button, message, Tooltip } from 'antd';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { httpClient } from '../../../lib/http/client';
 import {
@@ -15,6 +16,8 @@ import {
     AlertTriangle,
     Activity,
     Settings,
+    Key,
+    Info,
 } from 'lucide-react';
 
 interface FBPage {
@@ -88,6 +91,8 @@ export default function FacebookIntegrationSettings({ workspaceId }: { workspace
     const [hoverBtn, setHoverBtn] = useState<string | null>(null);
     const [confirmDisconnect, setConfirmDisconnect] = useState<string | null>(null);
     const [syncingPageId, setSyncingPageId] = useState<string | null>(null);
+    const [manualModalOpen, setManualModalOpen] = useState(false);
+    const [manualForm] = Form.useForm();
     const oauthPopupRef = useRef<Window | null>(null);
     const queryClient = useQueryClient();
 
@@ -95,6 +100,24 @@ export default function FacebookIntegrationSettings({ workspaceId }: { workspace
     const { data: configStatus } = useFacebookConfigStatus(workspaceId);
     const { mutate: connectFB, isPending: isConnecting } = useConnectFB();
     const { mutate: disconnectPage, isPending: isDisconnecting } = useDisconnectFBPage();
+
+    // Manual connect mutation
+    const manualConnectMutation = useMutation({
+        mutationFn: async (values: { pageId: string; pageName: string; accessToken: string }) => {
+            const res = await httpClient.post(`/workspaces/${workspaceId}/facebook/pages`, values);
+            return res.data;
+        },
+        onSuccess: (res) => {
+            const pageName = res?.data?.pageName || 'Fanpage';
+            message.success(`Đã kết nối thành công Fanpage "${pageName}"!`);
+            setManualModalOpen(false);
+            manualForm.resetFields();
+            queryClient.invalidateQueries({ queryKey: ['facebook', 'pages', workspaceId] });
+        },
+        onError: (err: any) => {
+            message.error(err?.response?.data?.error || err?.message || 'Không thể kết nối Fanpage. Vui lòng kiểm tra lại Page ID và Token.');
+        },
+    });
 
     const pages: FBPage[] = data?.pages || [];
 
@@ -144,7 +167,7 @@ export default function FacebookIntegrationSettings({ workspaceId }: { workspace
 
     const handleConnect = () => {
         if (configStatus && !configStatus.oauthReady) {
-            message.error('Facebook App chưa được cấu hình đầy đủ trên máy chủ. Quản trị viên cần bổ sung biến môi trường trước.');
+            message.error('Facebook App chưa được cấu hình đầy đủ trên máy chủ. Bạn có thể dùng tính năng "Thêm bằng Page Token" bên cạnh.');
             return;
         }
         connectFB(workspaceId, {
@@ -155,7 +178,7 @@ export default function FacebookIntegrationSettings({ workspaceId }: { workspace
                 if (!popup) message.warning('Trình duyệt đang chặn popup. Hãy cho phép popup rồi thử lại.');
             },
             onError: () => {
-                message.error('Chưa thể tạo link Facebook OAuth. Vui lòng kiểm tra cấu hình Facebook App của nền tảng.');
+                message.error('Chưa thể tạo link Facebook OAuth. Bạn có thể dùng tính năng "Thêm bằng Page Token" bên cạnh.');
             },
         });
     };
@@ -196,7 +219,7 @@ export default function FacebookIntegrationSettings({ workspaceId }: { workspace
                         Tích hợp Facebook Fanpage
                     </h3>
                     <p className="m-0 text-[13px] text-slate-500 leading-6">
-                        Kết nối Fanpage để nhận tin nhắn Messenger trong NemarkChat
+                        Kết nối Fanpage để nhận và trả lời tin nhắn Messenger tập trung trong NemarkChat
                     </p>
                 </div>
 
@@ -248,26 +271,19 @@ export default function FacebookIntegrationSettings({ workspaceId }: { workspace
                             </Link>
                         </div>
 
-                        {configStatus && !configStatus.oauthReady && (
-                            <div className="rounded-2xl border border-amber-200 bg-amber-50" style={{ padding: '14px 18px' }}>
-                                <p className="m-0 text-[13px] font-semibold text-amber-900">Facebook OAuth chưa sẵn sàng trên máy chủ</p>
-                                <p className="m-0 mt-1 text-[12px] text-amber-800">
-                                    Thiếu: <code>{configStatus.missing.join(', ')}</code>. Sau khi quản trị viên cấu hình xong, dùng Redirect URI <code>{configStatus.redirectUri}</code> trong Meta App rồi tải lại trang này.
-                                </p>
+                        {/* Note about Facebook App Dev mode vs Page Token */}
+                        <div className="rounded-2xl border border-blue-200/80 bg-blue-50/70 p-4 text-[12px] text-blue-900 space-y-1.5">
+                            <div className="flex items-center gap-2 font-bold text-[13px] text-blue-950">
+                                <Info size={16} className="text-blue-600" />
+                                <span>2 Cách kết nối Facebook Fanpage</span>
                             </div>
-                        )}
-
-                        {configStatus?.oauthReady && (
-                            <div className="rounded-2xl border border-blue-200 bg-blue-50" style={{ padding: '14px 18px' }}>
-                                <p className="m-0 text-[13px] font-semibold text-blue-950">Các giá trị bắt buộc trên Meta for Developers</p>
-                                <div className="mt-2 grid gap-1 text-[12px] text-blue-900" style={{ lineHeight: 1.6 }}>
-                                    <div>Miền ứng dụng: <code>nemarkchat.com</code></div>
-                                    <div>Website Site URL: <code>https://nemarkchat.com/</code></div>
-                                    <div>Valid OAuth Redirect URI: <code>{configStatus.redirectUri}</code></div>
-                                    <div>Webhook Callback URL: <code>{configStatus.webhookUrl}</code></div>
-                                </div>
-                            </div>
-                        )}
+                            <p className="m-0 leading-5">
+                                <strong>Cách 1:</strong> Bấm <strong>"Đăng nhập Facebook"</strong> để tự động cấp quyền và chọn Fanpage (yêu cầu Facebook App ở chế độ Live Mode hoặc tài khoản đã thêm vào Roles).
+                            </p>
+                            <p className="m-0 leading-5">
+                                <strong>Cách 2 (Khuyên dùng khi App Dev):</strong> Bấm <strong>"Thêm bằng Page Token"</strong> — Nhập Page ID & Token trực tiếp, kết nối thành công 100% không bị chặn bởi quyền Meta!
+                            </p>
+                        </div>
 
                         {pages.length > 0 && (
                             <div className="space-y-3">
@@ -276,87 +292,94 @@ export default function FacebookIntegrationSettings({ workspaceId }: { workspace
                                     return (
                                         <div
                                             key={page.id}
-                                            className="flex items-center gap-4 rounded-2xl border border-slate-200/70 bg-slate-50/70 transition-all duration-200 hover:border-slate-300/80 hover:shadow-sm"
+                                            className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 rounded-2xl border border-slate-200/70 bg-slate-50/70 transition-all duration-200 hover:border-slate-300/80 hover:shadow-sm"
                                             style={{ padding: '16px 20px' }}
                                         >
-                                            <div className="shrink-0">
-                                                {page.pageAvatar ? (
-                                                    <img src={page.pageAvatar} alt={page.pageName} className="rounded-xl object-cover" style={{ width: 44, height: 44 }} />
-                                                ) : (
-                                                    <div className="flex items-center justify-center rounded-xl text-white" style={{ width: 44, height: 44, fontSize: 18, fontWeight: 600, background: '#1877F2' }}>
-                                                        {page.pageName?.charAt(0) || 'F'}
-                                                    </div>
-                                                )}
-                                            </div>
+                                            <div className="flex items-center gap-3.5 min-w-0">
+                                                <div className="shrink-0">
+                                                    {page.pageAvatar ? (
+                                                        <img src={page.pageAvatar} alt={page.pageName} className="rounded-xl object-cover" style={{ width: 44, height: 44 }} />
+                                                    ) : (
+                                                        <div className="flex items-center justify-center rounded-xl text-white" style={{ width: 44, height: 44, fontSize: 18, fontWeight: 600, background: '#1877F2' }}>
+                                                            {page.pageName?.charAt(0) || 'F'}
+                                                        </div>
+                                                    )}
+                                                </div>
 
-                                            <div className="min-w-0 flex-1">
-                                                <h4 className="m-0 text-[15px] font-semibold tracking-tight text-slate-900 truncate">{page.pageName}</h4>
-                                                <div className="flex items-center gap-2 mt-0.5">
-                                                    <span className="inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-semibold" style={{ background: st.bg, color: st.color, border: `1px solid ${st.border}` }}>
-                                                        <span className="h-1.5 w-1.5 rounded-full" style={{ background: st.color }} />
-                                                        {st.label}
-                                                    </span>
+                                                <div className="min-w-0 flex-1">
+                                                    <h4 className="m-0 text-[15px] font-semibold tracking-tight text-slate-900 truncate">{page.pageName}</h4>
+                                                    <div className="flex items-center gap-2 mt-0.5">
+                                                        <span className="inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-semibold" style={{ background: st.bg, color: st.color, border: `1px solid ${st.border}` }}>
+                                                            <span className="h-1.5 w-1.5 rounded-full" style={{ background: st.color }} />
+                                                            {st.label}
+                                                        </span>
+                                                        <span className="text-[11px] text-slate-400">ID: {page.pageId}</span>
+                                                    </div>
                                                 </div>
                                             </div>
 
-                                            <button
-                                                onClick={() => handleSync(page)}
-                                                disabled={syncingPageId === page.id}
-                                                onMouseEnter={() => setHoverBtn(`sync-${page.id}`)}
-                                                onMouseLeave={() => setHoverBtn(null)}
-                                                className="inline-flex h-9 items-center gap-1.5 rounded-xl border px-3 transition-all duration-200 shrink-0 text-[12px] font-semibold"
-                                                style={{
-                                                    cursor: syncingPageId === page.id ? 'not-allowed' : 'pointer',
-                                                    opacity: syncingPageId === page.id ? 0.6 : 1,
-                                                    background: hoverBtn === `sync-${page.id}` ? '#eff6ff' : 'white',
-                                                    borderColor: hoverBtn === `sync-${page.id}` ? '#93c5fd' : '#e2e8f0',
-                                                    color: '#1877F2',
-                                                }}
-                                                title="Đồng bộ tin nhắn từ Fanpage"
-                                            >
-                                                {syncingPageId === page.id ? <Spin size="small" /> : <><ExternalLink size={13} /> Đồng bộ</>}
-                                            </button>
+                                            <div className="flex items-center gap-2 shrink-0">
+                                                <button
+                                                    onClick={() => handleSync(page)}
+                                                    disabled={syncingPageId === page.id}
+                                                    onMouseEnter={() => setHoverBtn(`sync-${page.id}`)}
+                                                    onMouseLeave={() => setHoverBtn(null)}
+                                                    className="inline-flex h-9 items-center gap-1.5 rounded-xl border px-3 transition-all duration-200 text-[12px] font-semibold"
+                                                    style={{
+                                                        cursor: syncingPageId === page.id ? 'not-allowed' : 'pointer',
+                                                        opacity: syncingPageId === page.id ? 0.6 : 1,
+                                                        background: hoverBtn === `sync-${page.id}` ? '#eff6ff' : 'white',
+                                                        borderColor: hoverBtn === `sync-${page.id}` ? '#93c5fd' : '#e2e8f0',
+                                                        color: '#1877F2',
+                                                    }}
+                                                    title="Đồng bộ tin nhắn từ Fanpage"
+                                                >
+                                                    {syncingPageId === page.id ? <Spin size="small" /> : <><ExternalLink size={13} /> Đồng bộ</>}
+                                                </button>
 
-                                            <button
-                                                onClick={() => setConfirmDisconnect(page.id)}
-                                                disabled={isDisconnecting}
-                                                onMouseEnter={() => setHoverBtn(`del-${page.id}`)}
-                                                onMouseLeave={() => setHoverBtn(null)}
-                                                className="inline-flex h-9 w-9 items-center justify-center rounded-xl border transition-all duration-200 shrink-0"
-                                                style={{
-                                                    cursor: isDisconnecting ? 'not-allowed' : 'pointer',
-                                                    opacity: isDisconnecting ? 0.5 : 1,
-                                                    background: hoverBtn === `del-${page.id}` ? '#fef2f2' : 'white',
-                                                    borderColor: hoverBtn === `del-${page.id}` ? '#fecaca' : '#e2e8f0',
-                                                    color: '#ef4444',
-                                                }}
-                                                title="Ngắt kết nối"
-                                            >
-                                                <Trash2 size={15} />
-                                            </button>
+                                                <button
+                                                    onClick={() => setConfirmDisconnect(page.id)}
+                                                    disabled={isDisconnecting}
+                                                    onMouseEnter={() => setHoverBtn(`del-${page.id}`)}
+                                                    onMouseLeave={() => setHoverBtn(null)}
+                                                    className="inline-flex h-9 w-9 items-center justify-center rounded-xl border transition-all duration-200"
+                                                    style={{
+                                                        cursor: isDisconnecting ? 'not-allowed' : 'pointer',
+                                                        opacity: isDisconnecting ? 0.5 : 1,
+                                                        background: hoverBtn === `del-${page.id}` ? '#fef2f2' : 'white',
+                                                        borderColor: hoverBtn === `del-${page.id}` ? '#fecaca' : '#e2e8f0',
+                                                        color: '#ef4444',
+                                                    }}
+                                                    title="Ngắt kết nối"
+                                                >
+                                                    <Trash2 size={15} />
+                                                </button>
+                                            </div>
                                         </div>
                                     );
                                 })}
                             </div>
                         )}
 
-                        <button
-                            onClick={handleConnect}
-                            disabled={isConnecting || configStatus?.oauthReady === false}
-                            onMouseEnter={() => setHoverBtn('add-fb')}
-                            onMouseLeave={() => setHoverBtn(null)}
-                            className="inline-flex h-12 w-full items-center justify-center gap-2.5 rounded-2xl border-2 border-dashed text-[14px] font-semibold transition-all duration-200"
-                            style={{
-                                cursor: isConnecting || configStatus?.oauthReady === false ? 'not-allowed' : 'pointer',
-                                opacity: isConnecting || configStatus?.oauthReady === false ? 0.7 : 1,
-                                background: hoverBtn === 'add-fb' && !isConnecting ? '#eff6ff' : '#fafbfc',
-                                borderColor: hoverBtn === 'add-fb' && !isConnecting ? '#60a5fa' : '#e2e8f0',
-                                color: hoverBtn === 'add-fb' && !isConnecting ? '#1877F2' : '#64748b',
-                            }}
-                        >
-                            {isConnecting ? <Spin size="small" /> : <Plus size={18} />}
-                            {pages.length === 0 ? 'Kết nối Facebook Fanpage' : 'Thêm Fanpage'}
-                        </button>
+                        {/* Action buttons */}
+                        <div className="grid gap-3 sm:grid-cols-2 pt-2">
+                            <button
+                                onClick={handleConnect}
+                                disabled={isConnecting}
+                                className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-[#1877F2] text-white text-[13px] font-bold shadow-sm hover:bg-[#166fe5] transition-all"
+                            >
+                                {isConnecting ? <Spin size="small" /> : <Facebook size={17} />}
+                                Đăng nhập Facebook (OAuth)
+                            </button>
+
+                            <button
+                                onClick={() => setManualModalOpen(true)}
+                                className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-2xl border border-slate-300 bg-white text-slate-700 text-[13px] font-bold shadow-sm hover:bg-slate-50 hover:border-slate-400 transition-all"
+                            >
+                                <Key size={17} className="text-amber-600" />
+                                Thêm bằng Page Token (Khuyên dùng)
+                            </button>
+                        </div>
 
                         <div className="space-y-4 pt-2">
                             <div className="flex flex-wrap justify-center gap-3">
@@ -372,22 +395,81 @@ export default function FacebookIntegrationSettings({ workspaceId }: { workspace
                                     </span>
                                 ))}
                             </div>
-
-                            {pages.length === 0 && (
-                                <div className="rounded-2xl border border-blue-200/80 bg-blue-50/70" style={{ padding: '14px 18px' }}>
-                                    <p className="m-0 text-[13px] font-semibold text-blue-900 mb-1">Kết nối Fanpage của bạn</p>
-                                    <ul className="m-0 pl-4 text-[12px] text-blue-800 space-y-1">
-                                        <li>Bấm <strong>Kết nối Facebook Fanpage</strong> để bắt đầu.</li>
-                                        <li>Đăng nhập tài khoản Facebook có quyền quản trị Fanpage.</li>
-                                        <li>Chọn Fanpage bạn muốn nhận và trả lời tin nhắn Messenger tại NemarkChat.</li>
-                                    </ul>
-                                </div>
-                            )}
                         </div>
                     </div>
                 )}
             </div>
 
+            {/* Modal Manual Page Token */}
+            <Modal
+                open={manualModalOpen}
+                title={
+                    <div className="flex items-center gap-2 text-slate-900 font-bold text-[16px]">
+                        <Key size={18} className="text-amber-600" />
+                        <span>Kết nối Fanpage bằng Page Token</span>
+                    </div>
+                }
+                onCancel={() => { setManualModalOpen(false); manualForm.resetFields(); }}
+                footer={null}
+                width={560}
+            >
+                <div className="mt-3 mb-4 rounded-xl bg-amber-50 p-3 text-[12px] text-amber-900 border border-amber-200">
+                    💡 <strong>Cách lấy Page Access Token:</strong>
+                    <ol className="m-0 pl-4 mt-1 space-y-1">
+                        <li>Truy cập <strong>Graph API Explorer</strong> của Meta for Developers.</li>
+                        <li>Chọn ứng dụng của bạn $ightarrow$ Chọn User/Page: <strong>Fanpage của bạn</strong>.</li>
+                        <li>Copy chuỗi <strong>Access Token</strong> (bắt đầu bằng <code>EAA...</code>) và dán vào dưới đây.</li>
+                    </ol>
+                </div>
+
+                <Form
+                    form={manualForm}
+                    layout="vertical"
+                    onFinish={(values) => manualConnectMutation.mutate(values)}
+                >
+                    <Form.Item
+                        name="pageId"
+                        label="Page ID (ID Trang Facebook)"
+                        rules={[{ required: true, message: 'Vui lòng nhập Page ID' }]}
+                    >
+                        <Input placeholder="Ví dụ: 102938475610293" size="large" />
+                    </Form.Item>
+
+                    <Form.Item
+                        name="pageName"
+                        label="Tên Fanpage"
+                        rules={[{ required: true, message: 'Vui lòng nhập tên Fanpage' }]}
+                    >
+                        <Input placeholder="Ví dụ: Nemark Hỗ Trợ Khách Hàng" size="large" />
+                    </Form.Item>
+
+                    <Form.Item
+                        name="accessToken"
+                        label="Page Access Token (Token truy cập trang)"
+                        rules={[{ required: true, message: 'Vui lòng dán Page Access Token' }]}
+                    >
+                        <Input.TextArea
+                            placeholder="Dán mã Token bắt đầu bằng EAAB... hoặc EAAG..."
+                            rows={4}
+                            style={{ fontFamily: 'monospace', fontSize: 12 }}
+                        />
+                    </Form.Item>
+
+                    <div className="flex justify-end gap-2 pt-2">
+                        <Button onClick={() => setManualModalOpen(false)}>Hủy</Button>
+                        <Button
+                            type="primary"
+                            htmlType="submit"
+                            loading={manualConnectMutation.isPending}
+                            style={{ background: '#1877F2' }}
+                        >
+                            Kết nối Fanpage
+                        </Button>
+                    </div>
+                </Form>
+            </Modal>
+
+            {/* Confirm Disconnect Modal */}
             <Modal
                 open={!!confirmDisconnect}
                 title="Ngắt kết nối Facebook Page"

@@ -7,6 +7,7 @@ export default function Document() {
         <meta charSet="utf-8" />
         <link rel="icon" href="/favicon.ico" />
         <meta name="theme-color" content="#6366f1" />
+        <link rel="stylesheet" href="/app.css" />
       </Head>
       <body>
         <Main />

@@ -1,7 +1,6 @@
 import axios from 'axios';
 import prisma from '../../infra/prisma';
-import { getAIAPIKey, getAIBaseUrl, getAIModel } from '../../config/ai';
-
+import { getAIAPIKey, getAIBaseUrl, getAIModel, getBAIApiKey, getBAIApiUrl, getBAIModel } from '../../config/ai';
 
 // ── AI API configuration ──
 const AI_API_URL = getAIBaseUrl();
@@ -72,12 +71,18 @@ Quy tắc:
 }
 
 /**
- * Call AI API to analyze a conversation
+ * Call AI API to analyze a conversation with automatic B.AI fallback
  */
 async function callAIAnalysis(conversationText: string): Promise<AIAnalysisResult | null> {
-    try {
-        console.log(`[LeadAI] Calling AI analysis (${conversationText.length} chars)...`);
+    const fallbackUrl = getBAIApiUrl();
+    const fallbackKey = getBAIApiKey();
+    const fallbackModel = getBAIModel();
 
+    let replyContent: string | null = null;
+
+    // 1. Try primary AI (local or configured cloud)
+    try {
+        console.log(`[LeadAI] Calling primary AI analysis (${conversationText.length} chars) via ${AI_API_URL}...`);
         const response = await axios.post(
             `${AI_API_URL}/chat/completions`,
             {
@@ -95,21 +100,55 @@ async function callAIAnalysis(conversationText: string): Promise<AIAnalysisResul
                     'Content-Type': 'application/json',
                     ...(AI_API_KEY ? { 'Authorization': `Bearer ${AI_API_KEY}` } : {}),
                 },
-                timeout: 60000,
+                timeout: 15000,
             }
         );
+        replyContent = response.data?.choices?.[0]?.message?.content || null;
+    } catch (primaryErr: any) {
+        console.warn(`[LeadAI] ⚠️ Primary AI failed (${primaryErr?.message || primaryErr}). Trying B.AI fallback...`);
+    }
 
-        const reply = response.data?.choices?.[0]?.message?.content;
-        if (!reply) {
-            console.warn('[LeadAI] ⚠️ Empty response from AI');
-            return null;
+    // 2. Fallback to B.AI if primary failed or returned empty
+    if (!replyContent && fallbackKey) {
+        try {
+            console.log(`[LeadAI] ⚡ Executing fallback AI analysis via B.AI (${fallbackModel})...`);
+            const fbResponse = await axios.post(
+                `${fallbackUrl}/chat/completions`,
+                {
+                    model: fallbackModel,
+                    messages: [
+                        { role: 'system', content: buildAnalysisPrompt() },
+                        { role: 'user', content: `Phân tích cuộc hội thoại sau:\n\n${conversationText}` },
+                    ],
+                    max_tokens: 800,
+                    temperature: 0.3,
+                    top_p: 0.9,
+                },
+                {
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${fallbackKey}`,
+                    },
+                    timeout: 25000,
+                }
+            );
+            replyContent = fbResponse.data?.choices?.[0]?.message?.content || null;
+        } catch (fbErr: any) {
+            console.error('[LeadAI] ❌ Fallback to B.AI failed:', fbErr?.response?.status, fbErr?.message);
         }
+    }
 
-        let jsonStr = reply.trim();
+    if (!replyContent) {
+        console.warn('[LeadAI] ⚠️ Empty response from all AI providers');
+        return null;
+    }
+
+    try {
+        let jsonStr = replyContent.trim();
         if (jsonStr.startsWith('```')) {
             jsonStr = jsonStr.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '');
         }
-        
+
         const parsed = JSON.parse(jsonStr) as AIAnalysisResult;
         console.log(`[LeadAI] ✅ Analysis complete:`, {
             name: parsed.name, phone: parsed.phone, email: parsed.email,
@@ -117,18 +156,11 @@ async function callAIAnalysis(conversationText: string): Promise<AIAnalysisResul
         });
         return parsed;
     } catch (err: any) {
-        if (err instanceof SyntaxError) {
-            console.error('[LeadAI] ❌ Failed to parse AI response as JSON:', err.message);
-        } else {
-            console.error('[LeadAI] ❌ AI call failed:', err?.response?.status, err?.response?.data || err.message);
-        }
+        console.error('[LeadAI] ❌ Failed to parse AI response as JSON:', err.message, replyContent);
         return null;
     }
 }
 
-/**
- * Format conversation messages into readable text for AI analysis
- */
 function formatConversationForAI(messages: any[]): string {
     return messages
         .filter(m => !m.isDeleted && m.content && m.type === 'text')

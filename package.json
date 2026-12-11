@@ -10,7 +10,7 @@
     "dev:tunnel": "node scripts/dev-tunnel.js",
     "dev": "concurrently \"npm run dev:next\" \"npm run dev:server\"",
     "prebuild": "node scripts/clean-public-next.mjs && npm run styles:build",
-    "build": "next build",
+    "build": "next build --webpack",
     "postbuild": "node scripts/mirror-next-static.mjs",
     "start": "node --import tsx src/bootstrap/production.ts",
     "start:server": "node --import tsx src/bootstrap/index.ts",

@@ -13,6 +13,7 @@ export type AICompletionInput = {
     temperature?: number;
     top_p?: number;
     stream?: boolean;
+    caller?: string;
 };
 
 export type AICompletionResponse = {

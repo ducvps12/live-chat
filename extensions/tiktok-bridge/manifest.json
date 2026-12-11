@@ -1,0 +1,35 @@
+{
+  "manifest_version": 3,
+  "name": "NemarkChat TikTok AI Sales Bridge",
+  "version": "1.0.0",
+  "description": "Tự động đồng bộ tin nhắn TikTok với CRM NemarkChat và kích hoạt AI Agent chốt đơn 24/7.",
+  "permissions": [
+    "storage",
+    "activeTab"
+  ],
+  "host_permissions": [
+    "*://www.tiktok.com/*",
+    "http://localhost:4001/*",
+    "https://nemarkchat.com/*"
+  ],
+  "icons": {
+    "16": "icon.png",
+    "48": "icon.png",
+    "128": "icon.png"
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "NemarkChat TikTok Bridge",
+    "default_icon": "icon.png"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://www.tiktok.com/messages*",
+        "https://www.tiktok.com/*/messages*"
+      ],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}

@@ -6,11 +6,14 @@ import { requireAuth } from '../../middlewares/auth.middleware';
 import { requirePermission } from '../../middlewares/permission.middleware';
 import { zaloRoutes } from '../zalo/zalo.routes';
 import { facebookRoutes } from '../facebook/facebook.routes';
+import { telegramRoutes } from '../telegram/telegram.routes';
 import { subscriptionRoutes } from '../subscription/subscription.routes';
 import leadRoutes from '../lead/lead.routes';
 import knowledgeRoutes from '../knowledge/knowledge.routes';
+import supportTaskRoutes from '../support-task/support-task.routes';
 import { scopeCheck } from '../../middlewares/scopeCheck';
 import { campaignRoutes } from '../campaign/campaign.routes';
+import { tiktokRoutes } from '../tiktok/tiktok.routes';
 import { PERMISSIONS } from '../../config/permissions';
 
 const router = Router();
@@ -377,9 +380,12 @@ router.get(
 // Mount sub-routers
 router.use('/:workspaceId/zalo', zaloRoutes); // Tích hợp API Zalo
 router.use('/:workspaceId/facebook', facebookRoutes); // Tích hợp Facebook Fanpage
+router.use('/:workspaceId/telegram', telegramRoutes); // Tích hợp Telegram Bot
+router.use('/:workspaceId/tiktok', tiktokRoutes); // Tích hợp TikTok Direct Messages
 router.use('/:workspaceId/subscription', subscriptionRoutes); // Gói cước & thanh toán
 router.use('/:workspaceId/leads', leadRoutes); // CRM Lead Pipeline
 router.use('/:workspaceId/knowledge', knowledgeRoutes); // Kho kiến thức CSKH
+router.use('/:workspaceId/tasks', supportTaskRoutes); // Việc cần xử lý / Jira Task Hub
 router.use('/:workspaceId/campaigns', campaignRoutes); // Campaign broadcast
 
 // ────────── Presence ──────────

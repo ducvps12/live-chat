@@ -8,17 +8,18 @@ import {
     ClockCircleOutlined, ShoppingCartOutlined, DollarOutlined, TagOutlined,
     PlusOutlined, DeleteOutlined, EditOutlined, SyncOutlined, SearchOutlined,
     SendOutlined, ThunderboltOutlined, ShopOutlined, FileTextOutlined,
-    GlobalOutlined, BranchesOutlined, RobotOutlined, FacebookOutlined, CheckCircleOutlined
+    GlobalOutlined, BranchesOutlined, RobotOutlined, FacebookOutlined, CheckCircleOutlined, VideoCameraOutlined
 } from '@ant-design/icons';
 import AppLayout from '../../../components/layout/AppLayout';
 import WorkspaceSettingsForm from '../../../features/workspace/components/WorkspaceSettingsForm';
 import ZaloIntegrationSettings from '../../../features/workspace/components/ZaloIntegrationSettings';
 import FacebookIntegrationSettings from '../../../features/workspace/components/FacebookIntegrationSettings';
+import TelegramIntegrationSettings from '../../../features/workspace/components/TelegramIntegrationSettings';
+import TikTokIntegrationSettings from '../../../features/workspace/components/TikTokIntegrationSettings';
 import KnowledgeSettings from '../../../features/workspace/components/KnowledgeSettings';
 import { useWorkspaceTags, useAddWorkspaceTag, useRemoveWorkspaceTag } from '../../../domains/workspace/workspace.hooks';
 import axios from 'axios';
 import { resolveApiBaseUrl } from '../../../lib/http/api-base';
-
 const { Text, Title } = Typography;
 const API = resolveApiBaseUrl();
 
@@ -868,6 +869,8 @@ const SIDEBAR_SECTIONS = [
             { key: 'widget', label: 'Widget website', icon: <GlobalOutlined /> },
             { key: 'zalo', label: 'Zalo', icon: <MessageOutlined /> },
             { key: 'facebook', label: 'Facebook', icon: <FacebookOutlined /> },
+            { key: 'telegram', label: 'Telegram', icon: <SendOutlined /> },
+            { key: 'tiktok', label: 'TikTok Direct Messages', icon: <VideoCameraOutlined /> },
             { key: 'email', label: 'Email', icon: <MailOutlined /> },
             { key: 'webhook', label: 'Webhook', icon: <ApiOutlined /> },
         ],
@@ -1118,7 +1121,7 @@ export default function WorkspaceSettingsPage() {
     const activeItem = allSettingsItems.find(item => item.key === activeTab);
     const activeLabel = activeItem?.label || 'Cài đặt';
     const activeGroup = activeItem?.group || 'TỔNG QUAN';
-    const completedItems = ['general', 'widget', 'zalo', 'facebook', 'email', 'templates', 'distribution', 'tags', 'business-hours', 'knowledge', 'products', 'taxes', 'orders'];
+    const completedItems = ['general', 'widget', 'zalo', 'facebook', 'telegram', 'tiktok', 'email', 'templates', 'distribution', 'tags', 'business-hours', 'knowledge', 'products', 'taxes', 'orders'];
     const unavailableItems = allSettingsItems.length - completedItems.length;
 
     const handleTabChange = (key: string) => {
@@ -1156,6 +1159,8 @@ export default function WorkspaceSettingsPage() {
             );
             case 'zalo': return <ZaloIntegrationSettings workspaceId={wsId} />;
             case 'facebook': return <FacebookIntegrationSettings workspaceId={wsId} />;
+            case 'telegram': return <TelegramIntegrationSettings workspaceId={wsId} />;
+            case 'tiktok': return <TikTokIntegrationSettings workspaceId={wsId} />;
             case 'email': return <EmailSettings workspaceId={wsId} />;
             case 'webhook': return <WebhookSettings workspaceId={wsId} />;
             case 'templates': return <MessageTemplateSettings workspaceId={wsId} />;

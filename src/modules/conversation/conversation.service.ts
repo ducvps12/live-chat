@@ -176,6 +176,7 @@ function buildHumanTakeoverMetadata(
     metadata: unknown,
     sender: { id: string; name?: string },
 ): Record<string, unknown> {
+    const now = new Date().toISOString();
     return {
         ...jsonRecord(metadata),
         humanTakeover: true,
@@ -183,7 +184,9 @@ function buildHumanTakeoverMetadata(
         autoReplyEnabled: false,
         autoReplyDisabled: true,
         aiMode: 'manual',
-        lastHumanReplyAt: new Date().toISOString(),
+        humanTakeoverAt: now,
+        lastHumanReplyAt: now,
+        lastHumanAgentMessageAt: now,
         lastHumanAgentId: sender.id,
         lastHumanAgentName: sender.name || 'Agent',
     };
@@ -260,6 +263,38 @@ async function sendAutoReplyToExternal(
             accountId,
         );
         console.log(`[Chatbot] ✅ Bot reply sent to Zalo user ${zaloThreadId}`);
+        return;
+    }
+
+    if (channel === 'telegram') {
+        const telegramChatId = typeof metadata.telegramChatId === 'string' ? metadata.telegramChatId : String(conversation.visitorId || '').replace(/^tg_/, '');
+        const telegramBotId = typeof metadata.telegramBotId === 'string' ? metadata.telegramBotId : undefined;
+        if (!telegramChatId) {
+            throw new Error('Telegram auto-reply is missing the recipient chat ID');
+        }
+        const { telegramChatService } = await import('../telegram/telegram.service');
+        await telegramChatService.sendMessage(conversation.workspaceId, telegramChatId, text, telegramBotId);
+        console.log(`[Chatbot] ✅ Bot reply sent to Telegram chat ${telegramChatId}`);
+        return;
+    }
+
+    if (channel === 'tiktok') {
+        const tiktokUsername = typeof metadata.tiktokUsername === 'string'
+            ? metadata.tiktokUsername
+            : String(conversation.visitorId || '').replace(/^tiktok_/, '');
+        if (!tiktokUsername) {
+            throw new Error('TikTok auto-reply is missing the recipient username');
+        }
+        const { tiktokService } = await import('../tiktok/tiktok.service');
+        tiktokService.enqueueOutboundMessage({
+            workspaceId: conversation.workspaceId,
+            conversationId: conversation.id,
+            recipientUsername: tiktokUsername,
+            recipientName: typeof metadata.tiktokSenderName === 'string' ? metadata.tiktokSenderName : undefined,
+            content: text,
+        });
+        console.log(`[Chatbot] ✅ Bot reply queued for TikTok user ${tiktokUsername}`);
+        return;
     }
 }
 
@@ -272,7 +307,9 @@ async function isCurrentAutoReplyDelivery(
     const fresh = await loadFreshAutoReplyState(conversationId);
     if (!fresh.conversation || !fresh.latestVisitor) return null;
     if (latestVisitorResult(fresh.latestVisitor, targetMessageId)) return null;
-    if (!conversationAllowsAutoReply(fresh.conversation, agentCondition)) return null;
+    const currentPlan = (fresh.conversation.metadata as any)?.autoReplyDelivery;
+    const isThisDelivery = currentPlan?.targetMessageId === targetMessageId;
+    if (!isThisDelivery && !conversationAllowsAutoReply(fresh.conversation, agentCondition)) return null;
     return isLatestJob() ? fresh.conversation : null;
 }
 
@@ -302,6 +339,7 @@ async function completeAutoReplyPlan(
             autoReplyEnabled: false,
             autoReplyDisabled: true,
             aiMode: 'manual',
+            humanTakeoverAt: new Date().toISOString(),
             handoffRequestedAt: new Date().toISOString(),
             handoffReason: plan.source === 'fallback'
                 ? 'missing_knowledge'
@@ -534,7 +572,29 @@ async function processQueuedAutoReply(
             generationStartedAt: generationStartedAt.toISOString(),
             generationDurationMs: Date.now() - generationStartedMs,
         });
-        if (!plan.parts.length) return;
+        if (!plan.parts.length) {
+            if (botResult.handoffRequested) {
+                const now = new Date().toISOString();
+                const currentConv = await conversationRepo.findById(conversationId);
+                if (currentConv) {
+                    const currentMeta = jsonRecord(currentConv.metadata);
+                    await conversationRepo.updateMetadata(conversationId, {
+                        ...currentMeta,
+                        humanTakeover: true,
+                        aiPaused: true,
+                        autoReplyEnabled: false,
+                        autoReplyDisabled: true,
+                        aiMode: 'manual',
+                        humanTakeoverAt: now,
+                        handoffRequestedAt: now,
+                        handoffReason: 'customer_requested_stop_bot',
+                        handoffBotId: botResult.botId,
+                        handoffBotName: botResult.botName,
+                    });
+                }
+            }
+            return;
+        }
         const beforePlan = await isCurrentAutoReplyDelivery(
             conversationId,
             targetMessageId,
@@ -542,11 +602,29 @@ async function processQueuedAutoReply(
             isLatestJob,
         );
         if (!beforePlan) return;
+        const initialMetadata = withDurableAutoReplyPlan(beforePlan.metadata, plan);
         await conversationRepo.updateMetadata(
             conversationId,
-            withDurableAutoReplyPlan(beforePlan.metadata, plan),
+            initialMetadata,
         );
-        return deliverDurableAutoReplyPlan(conversationId, plan, isLatestJob);
+        const delivered = await deliverDurableAutoReplyPlan(conversationId, plan, isLatestJob);
+
+        // Tự động phân tích và tạo Ticket / Task vào Checklist CSKH
+        void (async () => {
+            try {
+                const workspaceId = initial.conversation?.workspaceId;
+                if (!workspaceId) return;
+                const { supportTaskService } = await import('../support-task/support-task.service');
+                const task = await supportTaskService.extractTaskFromConversation(workspaceId, conversationId);
+                if (task) {
+                    console.log(`[SupportTask] 📋 Tự động tạo/cập nhật Ticket cho hội thoại ${conversationId}: "${task.title}"`);
+                }
+            } catch (taskErr) {
+                console.warn('[SupportTask] Auto extraction failed:', taskErr);
+            }
+        })();
+
+        return delivered;
     } finally {
         stopAutoReplyTyping(conversationId, targetMessageId);
     }
@@ -1101,6 +1179,164 @@ export const conversationService = {
     },
 
     /**
+     * Handle incoming Telegram message → Route vào Inbox CSKH
+     */
+    async handleIncomingTelegramMessage(
+        workspaceId: string,
+        telegramChatId: string,
+        telegramUserId: string,
+        senderName: string,
+        username: string,
+        avatarUrl: string,
+        content: string,
+        msgType: 'text' | 'image' | 'video' | 'file' | 'system' = 'text',
+        attachments: any[] = [],
+        clientMessageId?: string,
+        botId?: string,
+        botUsername?: string,
+        botName?: string,
+    ) {
+        let widgetList = await widgetRepo.findByWorkspace(workspaceId);
+        let targetWidget = widgetList?.find(w => (w as any).name === 'Telegram') || widgetList?.[0];
+
+        if (!targetWidget) {
+            console.log(`[ConvService] Auto-creating Telegram widget for workspace ${workspaceId}`);
+            targetWidget = await widgetRepo.create({
+                workspaceId: workspaceId as any,
+                name: 'Telegram',
+                isActive: true,
+                config: {
+                    primaryColor: '#229ED9',
+                    greeting: 'Xin chào! Chúng tôi có thể giúp gì cho bạn?',
+                    placeholder: 'Nhập tin nhắn...',
+                    position: 'bottom-right',
+                    language: 'vi',
+                    showBranding: false,
+                    offlineMessage: 'Hiện tại không có agent trực tuyến.',
+                    preChatForm: { enabled: false, title: '', fields: [] },
+                },
+                domainRules: { mode: 'allowlist', domains: [] },
+            } as any);
+        }
+
+        const widgetId = getId(targetWidget);
+        const visitorId = `tg_${telegramChatId}`;
+
+        // Upsert visitor
+        const { visitor } = await visitorRepo.findOrCreate(
+            visitorId,
+            widgetId,
+            workspaceId,
+            {
+                name: senderName,
+                avatar: avatarUrl,
+                attributes: {
+                    channel: 'telegram',
+                    telegramChatId,
+                    telegramUserId,
+                    telegramUsername: username,
+                    botId,
+                    botUsername,
+                    pageName: botName || (botUsername ? `@${botUsername}` : 'Telegram Bot'),
+                },
+            }
+        );
+
+        if (avatarUrl || senderName) {
+            await visitorRepo.enrichProfile(visitorId, widgetId, {
+                name: senderName,
+                attributes: {
+                    avatar: avatarUrl,
+                    channel: 'telegram',
+                    telegramChatId,
+                    telegramUserId,
+                    telegramUsername: username,
+                    botId,
+                    botUsername,
+                    pageName: botName || (botUsername ? `@${botUsername}` : 'Telegram Bot'),
+                },
+            });
+        }
+
+        // Find or create conversation
+        let conversation = await conversationRepo.findLatestByVisitor(visitorId, widgetId);
+        let isNew = false;
+
+        if (!conversation) {
+            conversation = await conversationRepo.create({
+                workspaceId: workspaceId as any,
+                widgetId: getId(targetWidget) as any,
+                visitorId,
+                visitorInfo: { name: senderName, avatar: avatarUrl, username },
+                channel: 'telegram',
+                status: 'open',
+                lastMessageAt: new Date(),
+                metadata: {
+                    telegramChatId,
+                    telegramUserId,
+                    telegramUsername: username,
+                    botId,
+                    botUsername,
+                    pageName: botName || (botUsername ? `@${botUsername}` : 'Telegram Bot'),
+                },
+            });
+            isNew = true;
+            await visitorRepo.incrementConversations(visitorId, widgetId);
+
+            try {
+                emitToWorkspace(workspaceId, 'conversation:new', {
+                    conversation,
+                    visitor,
+                    visitorInfo: { name: senderName, avatar: avatarUrl, username },
+                });
+            } catch { /* socket error */ }
+        } else if (conversation.status === 'closed' || conversation.status === 'resolved') {
+            await conversationRepo.updateStatus(getId(conversation), 'open');
+            conversation.status = 'open';
+
+            try {
+                emitToWorkspace(workspaceId, 'conversation:reopened', {
+                    conversationId: getId(conversation),
+                });
+            } catch { /* silent */ }
+        }
+
+        // Update visitorInfo on existing conversation if new avatar/name available
+        if (conversation && !isNew) {
+            const currentVisitorInfo = jsonRecord(conversation.visitorInfo);
+            const currentAvatar = typeof currentVisitorInfo.avatar === 'string' ? currentVisitorInfo.avatar : '';
+            const currentName = typeof currentVisitorInfo.name === 'string' ? currentVisitorInfo.name : '';
+            const hasNewAvatar = Boolean(avatarUrl && !currentAvatar);
+            const hasNewName = Boolean(senderName && currentName !== senderName);
+            if (hasNewAvatar || hasNewName) {
+                try {
+                    await conversationRepo.updateVisitorInfo(getId(conversation), {
+                        ...(hasNewAvatar ? { avatar: avatarUrl } : {}),
+                        ...(hasNewName ? { name: senderName } : {}),
+                        username: username || (typeof currentVisitorInfo.username === 'string' ? currentVisitorInfo.username : undefined),
+                    });
+                } catch { /* silent */ }
+            }
+        }
+
+        const result = await this.addMessage(
+            getId(conversation),
+            { type: 'visitor', id: visitorId, name: senderName },
+            content,
+            msgType as any,
+            attachments,
+            clientMessageId
+        );
+
+        // ── Auto-Sync Lead from incoming Telegram message ──
+        this.autoSyncLeadFromZalo(workspaceId, telegramUserId, senderName, avatarUrl || '', content, 'telegram').catch(
+            err => console.error('[ConvService] Auto-sync Telegram lead error:', err)
+        );
+
+        return result;
+    },
+
+    /**
      * Resume conversation — get conversation + messages
      */
     async resume(conversationId: string, visitorId: string) {
@@ -1293,7 +1529,11 @@ export const conversationService = {
         }
 
         // ── Build conversation summary snippet ──
-        const snippet = msgType === 'image' ? '📷 Hình ảnh'
+        const isSticker = sanitizedContent === '🎭 Sticker'
+            || sanitizedContent.includes('[Sticker:')
+            || (safeAttachments || []).some(a => a.filename === 'Zalo Sticker');
+        const snippet = isSticker ? '🎭 Nhãn dán'
+            : msgType === 'image' ? '📷 Hình ảnh'
             : msgType === 'file' ? '📎 Tệp đính kèm'
             : sanitizedContent.length > 80 ? sanitizedContent.slice(0, 80) + '…'
             : sanitizedContent;
@@ -2266,7 +2506,7 @@ export const conversationService = {
         userName: string,
         avatar: string,
         messageContent: string,
-        source: 'zalo' | 'facebook' = 'zalo'
+        source: 'zalo' | 'facebook' | 'telegram' = 'zalo'
     ) {
         try {
             // ── Debounce: skip if synced recently for this user ──
@@ -2277,7 +2517,7 @@ export const conversationService = {
             _leadSyncTimestamps.set(userId, Date.now());
 
             // Determine lookup field
-            const lookupField = source === 'facebook' ? 'fbUserId' : 'zaloUserId';
+            const lookupField = source === 'facebook' ? 'fbUserId' : source === 'telegram' ? 'telegramUserId' : 'zaloUserId';
             const lookupValue = userId;
 
             // Check if lead already exists
@@ -2305,7 +2545,7 @@ export const conversationService = {
                 if (avatar && !existing.avatar) updates.avatar = avatar;
                 if (userName && existing.name !== userName && userName.length > 2) {
                     // Don't overwrite with generic names like "Thành viên xxx"
-                    if (!userName.startsWith('Thành viên') && !userName.startsWith('FB User')) {
+                    if (!userName.startsWith('Thành viên') && !userName.startsWith('FB User') && !userName.startsWith('TG User')) {
                         updates.name = userName;
                     }
                 }
@@ -2319,7 +2559,7 @@ export const conversationService = {
                 await prisma.lead.create({
                     data: {
                         workspaceId,
-                        name: userName || `${source === 'facebook' ? 'FB' : 'Zalo'} User ${userId.slice(-6)}`,
+                        name: userName || `${source === 'facebook' ? 'FB' : source === 'telegram' ? 'TG' : 'Zalo'} User ${userId.slice(-6)}`,
                         phone: extractedPhone,
                         email: extractedEmail,
                         avatar: avatar || '',

@@ -89,6 +89,7 @@ publicRouter.post('/chat/completions', requirePublicKey, asyncHandler(async (req
         temperature: body.temperature,
         top_p: body.top_p,
         max_tokens: Math.min(Math.max(Number(body.max_tokens) || 500, 1), 1200),
+        caller: `Project: ${key.project?.name || key.projectId} (${key.prefix}...)`,
     }, 60_000);
     const content = completion.choices.map((choice) => choice.message?.content || '').join('');
     await publicAIService.recordOutput(key.projectId, content.length);

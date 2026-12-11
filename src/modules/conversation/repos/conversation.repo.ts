@@ -198,11 +198,12 @@ export const conversationRepo = {
         return prisma.conversation.update({ where: { id }, data: { metadata } });
     },
 
-    async updateVisitorInfo(id: string, visitorInfo: { name?: string; avatar?: string }): Promise<Conversation | null> {
+    async updateVisitorInfo(id: string, visitorInfo: { name?: string; avatar?: string; username?: string }): Promise<Conversation | null> {
         const conv = await prisma.conversation.findUnique({ where: { id }, select: { visitorInfo: true } });
         const current = (conv?.visitorInfo as any) || {};
         if (visitorInfo.name) current.name = visitorInfo.name;
         if (visitorInfo.avatar) current.avatar = visitorInfo.avatar;
+        if (visitorInfo.username) current.username = visitorInfo.username;
         return prisma.conversation.update({ where: { id }, data: { visitorInfo: current } });
     },
 

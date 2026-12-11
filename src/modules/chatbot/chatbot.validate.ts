@@ -55,6 +55,8 @@ const botFields = {
         facebook: channelSchema,
         zalo: channelSchema,
         instagram: channelSchema,
+        telegram: channelSchema,
+        tiktok: channelSchema,
     }),
     agentCondition: Joi.string().valid(
         'always',

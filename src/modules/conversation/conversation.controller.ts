@@ -273,6 +273,25 @@ export const conversationController = {
             }
         }
 
+        // ── TikTok Integration: Push message to TikTok if applicable ──
+        if (conv?.channel === 'tiktok') {
+            const tiktokUsername = convMetadata.tiktokUsername || String(conv.visitorId || '').replace(/^tiktok_/, '');
+            if (tiktokUsername) {
+                try {
+                    const { tiktokService } = require('../tiktok/tiktok.service');
+                    tiktokService.enqueueOutboundMessage({
+                        workspaceId: conv.workspaceId,
+                        conversationId: conv.id,
+                        recipientUsername: tiktokUsername,
+                        recipientName: convMetadata.tiktokSenderName || undefined,
+                        content: content || '',
+                    });
+                } catch (e) {
+                    console.error('[ConversationController] Failed to send TikTok message:', e);
+                }
+            }
+        }
+
         res.status(201).json({ success: true, data: msg });
     }),
 

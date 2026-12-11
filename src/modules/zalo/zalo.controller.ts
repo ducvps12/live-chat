@@ -3,6 +3,8 @@ import asyncHandler from 'express-async-handler';
 import { zaloService } from './zalo.service';
 import { zaloNetworkProfileService } from './zalo-network-profile.service';
 import { zaloOAService } from './zalo-oa.service';
+import { zaloGroupModerationService } from './zalo-group-moderation.service';
+import { zaloGroupEngagementService } from './zalo-group-engagement.service';
 
 export const zaloController = {
     getOAReadiness: asyncHandler(async (_req: Request, res: Response) => {
@@ -546,5 +548,68 @@ export const zaloController = {
         const results = await zaloService.batchAnalyzeMembers(workspaceId, userIds);
         res.status(200).json({ success: true, data: { items: results, total: results.length } });
     }),
-};
 
+    // ══════════════════════════════════════
+    // GROUP AUDIT & COMMUNITY ENGAGEMENT
+    // ══════════════════════════════════════
+
+    /**
+     * Get group audit logs & moderation stats
+     * GET /zalo/groups/audit-logs
+     */
+    getGroupAuditLogs: asyncHandler(async (req: Request, res: Response) => {
+        const workspaceId = req.params.workspaceId as string;
+        const groupId = req.query.groupId as string | undefined;
+        const logs = zaloGroupModerationService.getAuditLogs(workspaceId, groupId);
+        const stats = groupId ? zaloGroupModerationService.getGroupStats(workspaceId, groupId) : null;
+        res.status(200).json({ success: true, data: { logs, stats } });
+    }),
+
+    /**
+     * Get group moderation & engagement settings
+     * GET /zalo/groups/:groupId/settings
+     */
+    getGroupSettings: asyncHandler(async (req: Request, res: Response) => {
+        const workspaceId = req.params.workspaceId as string;
+        const groupId = req.params.groupId as string;
+        const moderation = zaloGroupModerationService.getSettings(workspaceId, groupId);
+        const engagement = zaloGroupEngagementService.getSettings(workspaceId, groupId);
+        const stats = zaloGroupModerationService.getGroupStats(workspaceId, groupId);
+        res.status(200).json({ success: true, data: { moderation, engagement, stats } });
+    }),
+
+    /**
+     * Save group moderation & engagement settings
+     * POST /zalo/groups/:groupId/settings
+     */
+    saveGroupSettings: asyncHandler(async (req: Request, res: Response) => {
+        const workspaceId = req.params.workspaceId as string;
+        const groupId = req.params.groupId as string;
+        const { moderation, engagement } = req.body || {};
+        if (moderation) zaloGroupModerationService.saveSettings(workspaceId, groupId, moderation);
+        if (engagement) zaloGroupEngagementService.saveSettings(workspaceId, groupId, engagement);
+        res.status(200).json({ success: true, message: 'Đã cập nhật cấu hình nhóm thành công' });
+    }),
+
+    /**
+     * Simulate group engagement response
+     * POST /zalo/groups/simulate
+     */
+    simulateGroupEngagement: asyncHandler(async (req: Request, res: Response) => {
+        const workspaceId = req.params.workspaceId as string;
+        const { senderName = 'Member', content = 'Có ô nào buff fl tt k' } = req.body || {};
+        const trigger = zaloGroupEngagementService.evaluateTrigger({
+            workspaceId,
+            groupId: 'simulated_group',
+            senderName,
+            content,
+        });
+        const reply = await zaloGroupEngagementService.generateReply({
+            workspaceId,
+            senderName,
+            content,
+            triggerType: trigger.triggerType || 'service',
+        });
+        res.status(200).json({ success: true, data: { trigger, reply } });
+    }),
+};

@@ -1441,6 +1441,8 @@ function extractMediaUrls(content: unknown): { attachmentUrl: string; thumbUrl: 
     return { attachmentUrl, thumbUrl, stickerUrl, mediaType };
 }
 
+const failedHistoryThreadsCache = new Map<string, number>();
+
 export async function getZaloMessages(
     sessionId: string,
     threadId: string,
@@ -1451,6 +1453,8 @@ export async function getZaloMessages(
     if (!session || !session.api || session.status !== 'connected') {
         return [];
     }
+
+    const failedKey = `${sessionId}:${threadId}`;
 
     try {
         if (threadType === 'group') {
@@ -1544,6 +1548,7 @@ export async function getZaloMessages(
                 }
             } catch (err: any) {
                 console.warn(`[ZaloService] getDMHistory failed (fallback to cache):`, err.message);
+                failedHistoryThreadsCache.set(failedKey, Date.now());
             }
 
             // Fallback: return cached messages from listener

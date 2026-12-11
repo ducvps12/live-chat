@@ -1,5 +1,5 @@
 const DEFAULT_CLOUD_AI_BASE_URL = 'https://api.nemarkchat.com/v1';
-const DEFAULT_AI_MODEL = 'qwen2.5:14b';
+const DEFAULT_AI_MODEL = 'deepseek-v4-flash';
 
 const LEGACY_LOCAL_AI_HOSTS = new Set([
     'localhost',
@@ -47,6 +47,18 @@ export const getAIAPIKey = () => (
 
 export const getAIModel = () => (
     process.env.NEMARK_AI_MODEL || process.env.AI_MODEL || DEFAULT_AI_MODEL
+);
+
+export const getBAIApiUrl = () => (
+    process.env.BAI_API_URL || 'https://api.b.ai/v1'
+);
+
+export const getBAIApiKey = () => (
+    process.env.BAI_API_KEY || 'sk-1pa72rbe6aqw0v0tw4624syc2387k6i3'
+);
+
+export const getBAIModel = () => (
+    process.env.BAI_MODEL || 'qwen3.8-flash'
 );
 
 export const isMaskedAIKey = (value?: string | null) => {

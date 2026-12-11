@@ -35,22 +35,37 @@ export const zaloMessageRepo = {
         isSelf: boolean;
         timestamp: Date;
     }): Promise<ZaloMessage> {
-        return prisma.zaloMessage.upsert({
-            where: { workspaceId_msgId: { workspaceId: data.workspaceId, msgId: data.msgId } },
-            create: data as any,
-            update: {
-                threadId: data.threadId,
-                threadType: data.threadType,
-                senderId: data.senderId,
-                senderName: data.senderName,
-                content: data.content,
-                msgType: data.msgType,
-                attachmentUrl: data.attachmentUrl,
-                thumbUrl: data.thumbUrl,
-                isSelf: data.isSelf,
-                timestamp: data.timestamp,
-            },
-        });
+        try {
+            return await prisma.zaloMessage.upsert({
+                where: { workspaceId_msgId: { workspaceId: data.workspaceId, msgId: data.msgId } },
+                create: data as any,
+                update: {
+                    threadId: data.threadId,
+                    threadType: data.threadType,
+                    senderId: data.senderId,
+                    senderName: data.senderName,
+                    content: data.content,
+                    msgType: data.msgType,
+                    attachmentUrl: data.attachmentUrl,
+                    thumbUrl: data.thumbUrl,
+                    isSelf: data.isSelf,
+                    timestamp: data.timestamp,
+                },
+            });
+        } catch (err: any) {
+            if (err?.code === 'P2002') {
+                return await prisma.zaloMessage.update({
+                    where: { workspaceId_msgId: { workspaceId: data.workspaceId, msgId: data.msgId } },
+                    data: {
+                        content: data.content,
+                        attachmentUrl: data.attachmentUrl,
+                        thumbUrl: data.thumbUrl,
+                        timestamp: data.timestamp,
+                    },
+                });
+            }
+            throw err;
+        }
     },
 
     async saveMany(messages: Array<{
@@ -74,27 +89,20 @@ export const zaloMessageRepo = {
         const batchSize = 50;
         for (let i = 0; i < messages.length; i += batchSize) {
             const batch = messages.slice(i, i + batchSize);
-            await prisma.$transaction(
-                batch.map(m =>
-                    prisma.zaloMessage.upsert({
-                        where: { workspaceId_msgId: { workspaceId: m.workspaceId, msgId: m.msgId } },
-                        create: m as any,
-                        update: {
-                            threadId: m.threadId,
-                            threadType: m.threadType,
-                            senderId: m.senderId,
-                            senderName: m.senderName,
-                            content: m.content,
-                            msgType: m.msgType,
-                            attachmentUrl: m.attachmentUrl,
-                            thumbUrl: m.thumbUrl,
-                            isSelf: m.isSelf,
-                            timestamp: m.timestamp,
-                        },
-                    })
-                )
-            );
-            count += batch.length;
+            try {
+                const res = await prisma.zaloMessage.createMany({
+                    data: batch as any,
+                    skipDuplicates: true,
+                });
+                count += res.count;
+            } catch {
+                for (const m of batch) {
+                    try {
+                        await this.saveMessage(m);
+                        count++;
+                    } catch { /* skip */ }
+                }
+            }
         }
         return count;
     },

@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NemarkChat TikTok Bridge</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+    body {
+      width: 360px;
+      background: #0f172a;
+      color: #f8fafc;
+      padding: 16px;
+      font-size: 13px;
+    }
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid #1e293b;
+      padding-bottom: 12px;
+      margin-bottom: 14px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .logo-badge {
+      background: linear-gradient(135deg, #fe2c55 0%, #25f4ee 100%);
+      color: #000;
+      font-weight: 800;
+      font-size: 11px;
+      padding: 3px 6px;
+      border-radius: 6px;
+      letter-spacing: 0.5px;
+    }
+    .title {
+      font-size: 14px;
+      font-weight: 700;
+      color: #ffffff;
+    }
+    .status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 11px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(34, 197, 94, 0.15);
+      color: #4ade80;
+      border: 1px solid rgba(34, 197, 94, 0.3);
+    }
+    .status-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: #4ade80;
+      box-shadow: 0 0 6px #4ade80;
+    }
+    .form-group {
+      margin-bottom: 12px;
+    }
+    label {
+      display: block;
+      font-size: 11px;
+      font-weight: 600;
+      color: #94a3b8;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      margin-bottom: 4px;
+    }
+    input[type="text"] {
+      width: 100%;
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 8px;
+      padding: 8px 10px;
+      color: #f8fafc;
+      font-size: 12px;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+    input[type="text"]:focus {
+      border-color: #38bdf8;
+    }
+    .toggle-group {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 8px;
+      padding: 10px 12px;
+      margin-bottom: 14px;
+    }
+    .toggle-label {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .toggle-title {
+      font-weight: 600;
+      color: #f8fafc;
+      font-size: 12px;
+    }
+    .toggle-desc {
+      font-size: 10.5px;
+      color: #94a3b8;
+    }
+    .switch {
+      position: relative;
+      display: inline-block;
+      width: 38px;
+      height: 22px;
+      flex-shrink: 0;
+    }
+    .switch input {
+      opacity: 0;
+      width: 0;
+      height: 0;
+    }
+    .slider {
+      position: absolute;
+      cursor: pointer;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background-color: #475569;
+      transition: .2s;
+      border-radius: 22px;
+    }
+    .slider:before {
+      position: absolute;
+      content: "";
+      height: 16px;
+      width: 16px;
+      left: 3px;
+      bottom: 3px;
+      background-color: white;
+      transition: .2s;
+      border-radius: 50%;
+    }
+    input:checked + .slider {
+      background-color: #22c55e;
+    }
+    input:checked + .slider:before {
+      transform: translateX(16px);
+    }
+    .info-card {
+      background: rgba(30, 41, 59, 0.7);
+      border: 1px dashed #334155;
+      border-radius: 8px;
+      padding: 10px;
+      margin-bottom: 14px;
+      font-size: 11px;
+      line-height: 1.5;
+      color: #cbd5e1;
+    }
+    .info-row {
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 4px;
+    }
+    .info-row:last-child {
+      margin-bottom: 0;
+    }
+    .info-label {
+      color: #94a3b8;
+    }
+    .info-value {
+      font-weight: 600;
+      color: #f1f5f9;
+    }
+    .actions {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .btn {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      width: 100%;
+      border-radius: 8px;
+      padding: 8px 12px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      border: none;
+      transition: all 0.2s;
+    }
+    .btn-primary {
+      background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
+      color: white;
+    }
+    .btn-primary:hover {
+      background: linear-gradient(135deg, #1d4ed8 0%, #1e40af 100%);
+    }
+    .btn-secondary {
+      background: #1e293b;
+      color: #cbd5e1;
+      border: 1px solid #334155;
+    }
+    .btn-secondary:hover {
+      background: #334155;
+      color: white;
+    }
+    .footer {
+      margin-top: 12px;
+      text-align: center;
+      font-size: 10px;
+      color: #64748b;
+    }
+    #save-toast {
+      display: none;
+      margin-top: 8px;
+      padding: 6px 10px;
+      background: #166534;
+      color: #bbf7d0;
+      border-radius: 6px;
+      text-align: center;
+      font-size: 11px;
+    }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div class="brand">
+      <span class="logo-badge">TIKTOK AI</span>
+      <span class="title">NemarkChat</span>
+    </div>
+    <div class="status-badge" id="crm-status">
+      <span class="status-dot"></span>
+      <span id="crm-status-text">Sẵn sàng</span>
+    </div>
+  </div>
+
+  <div class="form-group">
+    <label for="serverUrl">CRM Server URL</label>
+    <input type="text" id="serverUrl" placeholder="https://nemarkchat.com" value="https://nemarkchat.com" />
+  </div>
+
+  <div class="form-group">
+    <label for="workspaceId">Workspace ID</label>
+    <input type="text" id="workspaceId" placeholder="Mã workspace..." value="69bfd57cfd909f6469310a48" />
+  </div>
+
+  <div class="toggle-group">
+    <div class="toggle-label">
+      <div class="toggle-title">AI Agent chốt đơn tự động</div>
+      <div class="toggle-desc">Tự trả lời giá Gemini 189k, STK, tư vấn 24/7</div>
+    </div>
+    <label class="switch">
+      <input type="checkbox" id="autoReply" checked />
+      <span class="slider"></span>
+    </label>
+  </div>
+
+  <div class="info-card">
+    <div class="info-row">
+      <span class="info-label">TikTok Account:</span>
+      <span class="info-value" id="tiktok-account">Đang phát hiện...</span>
+    </div>
+    <div class="info-row">
+      <span class="info-label">Sản phẩm kích hoạt:</span>
+      <span class="info-value">Gemini (189k) • ChatGPT • MB Bank</span>
+    </div>
+    <div class="info-row">
+      <span class="info-label">Trạng thái Bridge:</span>
+      <span class="info-value" id="bridge-status">Tab TikTok đang mở</span>
+    </div>
+  </div>
+
+  <div class="actions">
+    <button class="btn btn-primary" id="btn-save">💾 Lưu cấu hình</button>
+    <button class="btn btn-secondary" id="btn-open-tiktok">📱 Mở TikTok Messages</button>
+    <button class="btn btn-secondary" id="btn-open-crm">💬 Mở Hộp thư CRM</button>
+  </div>
+
+  <div id="save-toast">Đã lưu cấu hình thành công!</div>
+
+  <div class="footer">
+    NemarkChat Omnichannel • An toàn 100% không khóa nick
+  </div>
+
+  <script src="popup.js"></script>
+</body>
+</html>

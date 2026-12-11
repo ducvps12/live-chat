@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import Head from 'next/head';
 import { useRouter } from 'next/router';
-import { Badge, Input, Select, Spin, Switch, Table, Tag, Tooltip, message } from 'antd';
+import { Badge, Input, Select, Space, Spin, Switch, Table, Tag, Tooltip, message } from 'antd';
 import {
     Activity,
     AlertTriangle,
@@ -53,7 +53,7 @@ import {
 import { httpClient } from '../../lib/http/client';
 import { useGetMe } from '../../domains/auth/auth.hooks';
 
-type PanelTab = 'dashboard' | 'revenue' | 'invoices' | 'users' | 'workspaces' | 'bank' | 'system' | 'traffic' | 'cron' | 'settings';
+type PanelTab = 'dashboard' | 'revenue' | 'invoices' | 'users' | 'workspaces' | 'bank' | 'system' | 'traffic' | 'ai_usage' | 'cron' | 'settings';
 type Tone = 'blue' | 'teal' | 'amber' | 'rose' | 'slate' | 'violet';
 type Severity = 'good' | 'watch' | 'danger' | 'info';
 
@@ -255,6 +255,7 @@ const sideItems: { key: PanelTab; icon: LucideIcon; label: string; section?: str
     { key: 'bank', icon: Landmark, label: 'Auto Bank', section: 'Tài chính' },
     { key: 'system', icon: Server, label: 'Hệ thống', section: 'Kỹ thuật' },
     { key: 'traffic', icon: Activity, label: 'Traffic' },
+    { key: 'ai_usage', icon: Bot, label: 'AI Quota / Usage' },
     { key: 'cron', icon: Timer, label: 'Cron Link' },
     { key: 'settings', icon: Settings, label: 'Cài đặt' },
 ];
@@ -521,7 +522,8 @@ export default function AdminPanelPage() {
                                 />
                             )}
                             {tab === 'system' && <SystemTab overviewData={overviewData} deepData={deepData} />}
-                            {tab === 'traffic' && <TrafficTab trafficData={trafficData} />}
+                            {tab === 'traffic' && <TrafficTab trafficData={trafficData} onTabChange={setTab} />}
+                            {tab === 'ai_usage' && <SettingsTab initialSubTab="ai" />}
                             {tab === 'cron' && <CronTab />}
                             {tab === 'settings' && <SettingsTab />}
                         </>
@@ -1390,7 +1392,7 @@ const SystemTab = ({ overviewData, deepData }: { overviewData: OverviewData | nu
     );
 };
 
-const TrafficTab = ({ trafficData }: { trafficData: TrafficData | null }) => {
+const TrafficTab = ({ trafficData, onTabChange }: { trafficData: TrafficData | null; onTabChange?: (tab: PanelTab) => void }) => {
     const memory = trafficData?.memory;
     const disk = trafficData?.disk;
     return (
@@ -1425,6 +1427,44 @@ const TrafficTab = ({ trafficData }: { trafficData: TrafficData | null }) => {
                             <ArrowUpRight size={24} />
                             <span>Upstream</span>
                             <strong>{((trafficData?.network?.txSec || 0) / 1024).toFixed(2)} KB/s</strong>
+                        </div>
+                    </div>
+                </PanelCard>
+            </div>
+
+            {/* AI Quota & Telemetry Shortcut Card */}
+            <div style={{ marginTop: 16 }}>
+                <PanelCard
+                    title="AI Quota & Giám Sát Sử Dụng (Telemetry)"
+                    subtitle="Kiểm tra xem ai đang dùng AI, dùng bao nhiêu tokens, khung giờ cao điểm và lộ trình Cloud / Local"
+                    actions={
+                        onTabChange ? (
+                            <button
+                                className="panel-primary-button"
+                                style={{ padding: '6px 14px', fontSize: 13, display: 'inline-flex', alignItems: 'center', gap: 6 }}
+                                onClick={() => onTabChange('ai_usage')}
+                            >
+                                <Bot size={14} />
+                                Mở bảng Quota & Giám Sát AI →
+                            </button>
+                        ) : undefined
+                    }
+                >
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 14 }}>
+                        <div style={{ background: '#f8fafc', padding: 14, borderRadius: 8, border: '1px solid #e2e8f0' }}>
+                            <div style={{ color: '#64748b', fontSize: 12, marginBottom: 4 }}>Kiểm tra ai dùng</div>
+                            <div style={{ fontSize: 14, fontWeight: 600, color: '#0f172a' }}>Caller / Workspace / API Key</div>
+                            <div style={{ fontSize: 11, color: '#0284c7', marginTop: 4 }}>Xem danh sách ai đang gọi API</div>
+                        </div>
+                        <div style={{ background: '#f8fafc', padding: 14, borderRadius: 8, border: '1px solid #e2e8f0' }}>
+                            <div style={{ color: '#64748b', fontSize: 12, marginBottom: 4 }}>Kiểm tra quota & khối lượng</div>
+                            <div style={{ fontSize: 14, fontWeight: 600, color: '#0f172a' }}>Tokens & Lượt gọi API</div>
+                            <div style={{ fontSize: 11, color: '#10b981', marginTop: 4 }}>Thống kê tổng prompt + completion</div>
+                        </div>
+                        <div style={{ background: '#f8fafc', padding: 14, borderRadius: 8, border: '1px solid #e2e8f0' }}>
+                            <div style={{ color: '#64748b', fontSize: 12, marginBottom: 4 }}>Khung giờ sử dụng</div>
+                            <div style={{ fontSize: 14, fontWeight: 600, color: '#0f172a' }}>Phân bổ 24 Giờ trong ngày</div>
+                            <div style={{ fontSize: 11, color: '#8b5cf6', marginTop: 4 }}>Biểu đồ cột giờ cao điểm (0h - 23h)</div>
                         </div>
                     </div>
                 </PanelCard>
@@ -1538,8 +1578,18 @@ const getSettingsError = (error: unknown, fallback: string) => {
 };
 const normalizeSupportApiBase = (value: string) => value.trim().replace(/\/api\/?$/, '').replace(/\/+$/, '');
 
-const SettingsTab = () => {
-    const [subTab, setSubTab] = useState<SettingsSubTab>('general');
+const SettingsTab = ({ initialSubTab }: { initialSubTab?: SettingsSubTab } = {}) => {
+    const router = useRouter();
+    const querySub = typeof router.query.sub === 'string' ? (router.query.sub as SettingsSubTab) : undefined;
+    const [subTab, setSubTab] = useState<SettingsSubTab>(initialSubTab || querySub || 'general');
+
+    useEffect(() => {
+        if (initialSubTab) {
+            setSubTab(initialSubTab);
+        } else if (querySub) {
+            setSubTab(querySub);
+        }
+    }, [initialSubTab, querySub]);
     const [loadingSettings, setLoadingSettings] = useState(true);
     const [saving, setSaving] = useState(false);
     const [recaptchaEnabled, setRecaptchaEnabled] = useState(false);
@@ -1550,6 +1600,7 @@ const SettingsTab = () => {
     const [googleClientSecret, setGoogleClientSecret] = useState('');
     const [googleCallbackUrl, setGoogleCallbackUrl] = useState('');
     const [aiProvider, setAiProvider] = useState<AIProviderMode>('ollama');
+    const [aiOpenAIBaseUrl, setAiOpenAIBaseUrl] = useState('');
     const [aiOpenAIKey, setAiOpenAIKey] = useState('');
     const [aiOpenAIModel, setAiOpenAIModel] = useState('gpt-5');
     const [aiOllamaBaseUrl, setAiOllamaBaseUrl] = useState('http://127.0.0.1:11434');
@@ -1640,10 +1691,43 @@ const SettingsTab = () => {
                 message: 'Không gọi được API kiểm tra AI',
             });
             if (showToast) message.error('Không kiểm tra được AI provider');
-        } finally {
-            setCheckingAI(false);
         }
     }, []);
+
+    const [aiTelemetry, setAiTelemetry] = useState<{
+        totalRequests: number;
+        totalTokens: number;
+        cloudDirectCount: number;
+        localFallbackCount: number;
+        errorCount: number;
+        avgLatencyMs: number;
+        hourlyDistribution: number[];
+        callers: Array<{ caller: string; requestCount: number; totalTokens: number; lastActive: string }>;
+        models: Array<{ model: string; requestCount: number }>;
+        recentLogs: Array<any>;
+    } | null>(null);
+    const [loadingTelemetry, setLoadingTelemetry] = useState(false);
+
+    const refreshAITelemetry = useCallback(async () => {
+        setLoadingTelemetry(true);
+        try {
+            const res = await httpClient.get('/admin/ai/telemetry');
+            if (res.data?.success) {
+                setAiTelemetry(res.data.data);
+            }
+        } catch {
+            // ignore
+        } finally {
+            setLoadingTelemetry(false);
+        }
+    }, []);
+
+    useEffect(() => {
+        if (subTab === 'ai') {
+            void refreshAIHealth();
+            void refreshAITelemetry();
+        }
+    }, [subTab, refreshAIHealth, refreshAITelemetry]);
 
     useEffect(() => {
         const loadSettings = async () => {
@@ -1661,6 +1745,7 @@ const SettingsTab = () => {
                     setGoogleCallbackUrl(settings.google_callback_url || '');
                     const provider = settings.ai_provider;
                     setAiProvider(provider === 'auto' || provider === 'openai' || provider === 'ollama' ? provider : 'ollama');
+                    setAiOpenAIBaseUrl(settings.ai_openai_base_url || '');
                     setAiOpenAIKey(settings.ai_openai_api_key || '');
                     setAiOpenAIModel(settings.ai_openai_model || 'gpt-5');
                     setAiOllamaBaseUrl(settings.ai_ollama_base_url || 'http://127.0.0.1:11434');
@@ -1799,6 +1884,7 @@ const SettingsTab = () => {
     const saveAISettings = async () => {
         const saved = await saveSettings({
             ai_provider: aiProvider,
+            ai_openai_base_url: aiOpenAIBaseUrl.trim(),
             ai_openai_api_key: aiOpenAIKey,
             ai_openai_model: aiOpenAIModel.trim() || 'gpt-5',
             ai_ollama_base_url: aiOllamaBaseUrl.trim() || 'http://127.0.0.1:11434',
@@ -2217,15 +2303,15 @@ const SettingsTab = () => {
                                 value={aiProvider}
                                 onChange={(value) => setAiProvider(value as AIProviderMode)}
                                 options={[
-                                    { value: 'ollama', label: 'Ollama local (khuyến nghị cho máy chủ này)' },
-                                    { value: 'openai', label: 'OpenAI Cloud' },
-                                    { value: 'auto', label: 'Tự động: OpenAI khi có key, nếu không dùng Ollama' },
+                                    { value: 'openai', label: 'Cloud Direct (B.AI / OpenAI Upstream) — Nhanh nhất & Khuyến nghị' },
+                                    { value: 'auto', label: 'Tự động: Ưu tiên Cloud Direct, chỉ chuyển sang Local khi Cloud lỗi' },
+                                    { value: 'ollama', label: 'Ollama local (Chạy cục bộ trên máy chủ)' },
                                 ]}
                             />
 
                             {(aiProvider === 'ollama' || aiProvider === 'auto') && (
                                 <>
-                                    <label>Ollama Base URL</label>
+                                    <label>Ollama Base URL (Local Fallback)</label>
                                     <Input value={aiOllamaBaseUrl} onChange={(event) => setAiOllamaBaseUrl(event.target.value)} placeholder="http://127.0.0.1:11434" />
                                     <label>Model local</label>
                                     <Input value={aiOllamaModel} onChange={(event) => setAiOllamaModel(event.target.value)} placeholder="qwen2.5:7b" />
@@ -2234,10 +2320,80 @@ const SettingsTab = () => {
 
                             {(aiProvider === 'openai' || aiProvider === 'auto') && (
                                 <>
-                                    <label>OpenAI API key</label>
-                                    <Input.Password value={aiOpenAIKey} onChange={(event) => setAiOpenAIKey(event.target.value)} placeholder="sk-..." />
-                                    <label>OpenAI model</label>
-                                    <Input value={aiOpenAIModel} onChange={(event) => setAiOpenAIModel(event.target.value)} placeholder="gpt-5" />
+                                    <div style={{ marginBottom: 12, padding: '10px 12px', background: '#f8fafc', borderRadius: 8, border: '1px solid #e2e8f0' }}>
+                                        <label style={{ display: 'block', marginBottom: 8, fontSize: 13, fontWeight: 600, color: '#334155' }}>
+                                            ⚡ Mẫu kết nối nhanh (Presets):
+                                        </label>
+                                        <Space wrap size={[8, 8]}>
+                                            <button
+                                                type="button"
+                                                className="panel-ghost-button"
+                                                style={{ fontSize: 12, padding: '4px 10px', height: 'auto', background: '#fff', border: '1px solid #cbd5e1', cursor: 'pointer' }}
+                                                onClick={() => {
+                                                    setAiProvider('openai');
+                                                    setAiOpenAIBaseUrl('https://api.tokenrouter.com/v1');
+                                                    setAiOpenAIModel('z-ai/glm-5.3-free');
+                                                    message.info('Đã chọn mẫu Tokenrouter (Model: z-ai/glm-5.3-free)');
+                                                }}
+                                            >
+                                                🚀 Tokenrouter (GLM-5.3 Free)
+                                            </button>
+                                            <button
+                                                type="button"
+                                                className="panel-ghost-button"
+                                                style={{ fontSize: 12, padding: '4px 10px', height: 'auto', background: '#fff', border: '1px solid #cbd5e1', cursor: 'pointer' }}
+                                                onClick={() => {
+                                                    setAiProvider('openai');
+                                                    setAiOpenAIBaseUrl('https://vyceai.com/v1');
+                                                    setAiOpenAIModel('claude-sonnet-4-6');
+                                                    message.info('Đã chọn mẫu VyceAI (Model: claude-sonnet-4-6)');
+                                                }}
+                                            >
+                                                🧠 VyceAI (Claude Sonnet 4.6)
+                                            </button>
+                                            <button
+                                                type="button"
+                                                className="panel-ghost-button"
+                                                style={{ fontSize: 12, padding: '4px 10px', height: 'auto', background: '#fff', border: '1px solid #cbd5e1', cursor: 'pointer' }}
+                                                onClick={() => {
+                                                    setAiProvider('openai');
+                                                    setAiOpenAIBaseUrl('https://api.openai.com/v1');
+                                                    setAiOpenAIModel('gpt-4o-mini');
+                                                    message.info('Đã chọn mẫu OpenAI Chuẩn (GPT-4o Mini)');
+                                                }}
+                                            >
+                                                🌐 OpenAI Chuẩn (GPT-4o Mini)
+                                            </button>
+                                        </Space>
+                                    </div>
+
+                                    <label>Cloud Base URL (Tokenrouter / VyceAI / OpenAI)</label>
+                                    <Input
+                                        value={aiOpenAIBaseUrl}
+                                        onChange={(event) => setAiOpenAIBaseUrl(event.target.value)}
+                                        placeholder="https://api.tokenrouter.com/v1 hoặc https://api.openai.com/v1"
+                                    />
+                                    <span className="settings-field-help" style={{ fontSize: 12, color: '#64748b', marginTop: 2, marginBottom: 8, display: 'block' }}>
+                                        Để trống sẽ dùng OpenAI mặc định. Hỗ trợ Tokenrouter (<code>https://api.tokenrouter.com/v1</code>), VyceAI, vLLM hoặc proxy OpenAI-compatible.
+                                    </span>
+
+                                    <label>Cloud API key (Hỗ trợ nhiều key - ngăn cách bằng dấu phẩy hoặc xuống dòng để tự động failover)</label>
+                                    <Input.TextArea
+                                        value={aiOpenAIKey}
+                                        onChange={(event) => setAiOpenAIKey(event.target.value)}
+                                        autoSize={{ minRows: 2, maxRows: 4 }}
+                                        placeholder="sk-key1, sk-key2..."
+                                    />
+                                    <span className="settings-field-help" style={{ fontSize: 12, color: '#64748b', marginTop: 2, marginBottom: 8, display: 'block' }}>
+                                        Khi cấu hình nhiều key, hệ thống sẽ tự động chuyển sang key dự phòng khi key đầu tiên hết quota hoặc bị rate limit (429).
+                                    </span>
+
+                                    <label>Cloud model</label>
+                                    <Input
+                                        value={aiOpenAIModel}
+                                        onChange={(event) => setAiOpenAIModel(event.target.value)}
+                                        placeholder="z-ai/glm-5.3-free, claude-3-5-sonnet-20241022 hoặc gpt-4o-mini"
+                                    />
                                 </>
                             )}
 
@@ -2254,7 +2410,7 @@ const SettingsTab = () => {
 
                             <div className="notice-box">
                                 <Shield size={16} />
-                                <span>Workspace gọi `https://api.nemarkchat.com/v1`; backend tự chuyển sang provider đã chọn. Secret được che khi đọc lại và không gửi xuống client workspace.</span>
+                                <span>Hệ thống ưu tiên gọi trực tiếp Cloud Upstream để đạt tốc độ cao nhất. Nếu Cloud API lỗi và máy local online, hệ thống tự động failover sang máy local.</span>
                             </div>
 
                             <div className="toolbar-row">
@@ -2277,7 +2433,7 @@ const SettingsTab = () => {
                     >
                         <ConfigGrid
                             items={[
-                                ['Provider đang chạy', aiHealth?.provider || 'Chưa xác định'],
+                                ['Provider đang chạy', aiHealth?.provider === 'openai' ? 'Cloud Direct (B.AI / OpenAI)' : 'Ollama local'],
                                 ['Model đang dùng', aiHealth?.model || 'Chưa xác định'],
                                 ['Base URL nội bộ', aiHealth?.baseUrl || 'Chưa xác định'],
                                 ['Độ trễ health check', aiHealth && aiHealth.latency >= 0 ? `${aiHealth.latency}ms` : 'Không có'],
@@ -2294,6 +2450,213 @@ const SettingsTab = () => {
                             </div>
                         )}
                     </PanelCard>
+
+                    {/* AI CRM Telemetry & Usage Monitoring Dashboard */}
+                    <div style={{ gridColumn: '1 / -1', marginTop: 16 }}>
+                        <PanelCard
+                            title="CRM & Giám Sát Sử Dụng AI (Telemetry Dashboard)"
+                            subtitle="Theo dõi thời gian sử dụng, người dùng, khối lượng token và tuyến đường thực thi"
+                            actions={
+                                <Space>
+                                    <Tag color="blue">{aiTelemetry?.totalRequests || 0} yêu cầu</Tag>
+                                    <Tag color={aiTelemetry?.errorCount ? 'red' : 'green'}>{aiTelemetry?.errorCount ? `${aiTelemetry.errorCount} lỗi` : '100% Ổn định'}</Tag>
+                                    <button
+                                        className="panel-ghost-button"
+                                        style={{ padding: '4px 10px', height: 'auto', fontSize: 13, cursor: 'pointer' }}
+                                        disabled={loadingTelemetry}
+                                        onClick={() => void refreshAITelemetry()}
+                                    >
+                                        <RefreshCw size={13} className={loadingTelemetry ? 'spin-icon' : ''} />
+                                        Làm mới
+                                    </button>
+                                </Space>
+                            }
+                        >
+                            {/* Summary Metrics */}
+                            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 16, marginBottom: 20 }}>
+                                <div style={{ background: '#f8fafc', padding: 16, borderRadius: 8, border: '1px solid #e2e8f0' }}>
+                                    <div style={{ color: '#64748b', fontSize: 13, marginBottom: 4 }}>Tổng lượt gọi AI</div>
+                                    <div style={{ fontSize: 24, fontWeight: 700, color: '#0f172a' }}>{aiTelemetry?.totalRequests || 0}</div>
+                                    <div style={{ fontSize: 12, color: '#10b981', marginTop: 4 }}>Đang ghi nhận theo thời gian thực</div>
+                                </div>
+                                <div style={{ background: '#f8fafc', padding: 16, borderRadius: 8, border: '1px solid #e2e8f0' }}>
+                                    <div style={{ color: '#64748b', fontSize: 13, marginBottom: 4 }}>Tổng Tokens tiêu thụ</div>
+                                    <div style={{ fontSize: 24, fontWeight: 700, color: '#0284c7' }}>{(aiTelemetry?.totalTokens || 0).toLocaleString()}</div>
+                                    <div style={{ fontSize: 12, color: '#64748b', marginTop: 4 }}>Prompt + Completion</div>
+                                </div>
+                                <div style={{ background: '#f8fafc', padding: 16, borderRadius: 8, border: '1px solid #e2e8f0' }}>
+                                    <div style={{ color: '#64748b', fontSize: 13, marginBottom: 4 }}>Độ trễ trung bình</div>
+                                    <div style={{ fontSize: 24, fontWeight: 700, color: '#8b5cf6' }}>{aiTelemetry?.avgLatencyMs || 0} ms</div>
+                                    <div style={{ fontSize: 12, color: '#64748b', marginTop: 4 }}>Tốc độ phản hồi API</div>
+                                </div>
+                                <div style={{ background: '#f8fafc', padding: 16, borderRadius: 8, border: '1px solid #e2e8f0' }}>
+                                    <div style={{ color: '#64748b', fontSize: 13, marginBottom: 4 }}>Tuyến thực thi (Route)</div>
+                                    <div style={{ fontSize: 16, fontWeight: 700, color: '#10b981', display: 'flex', gap: 8, alignItems: 'center' }}>
+                                        <span>Cloud: {aiTelemetry?.cloudDirectCount || 0}</span>
+                                        <span style={{ color: '#f59e0b', fontSize: 14 }}>| Local: {aiTelemetry?.localFallbackCount || 0}</span>
+                                    </div>
+                                    <div style={{ fontSize: 12, color: '#64748b', marginTop: 4 }}>
+                                        {aiTelemetry?.totalRequests ? `${Math.round(((aiTelemetry.cloudDirectCount || 0) / aiTelemetry.totalRequests) * 100)}% qua Cloud Direct` : 'Chưa có dữ liệu'}
+                                    </div>
+                                </div>
+                            </div>
+
+                            {/* Section 1: Giờ nào dùng (24h Distribution) */}
+                            <div style={{ marginBottom: 24 }}>
+                                <div style={{ fontWeight: 600, fontSize: 14, color: '#1e293b', marginBottom: 8, display: 'flex', alignItems: 'center', gap: 6 }}>
+                                    <Clock size={16} color="#0284c7" />
+                                    <span>Khung giờ sử dụng trong ngày (Giờ nào dùng)</span>
+                                </div>
+                                <div style={{ background: '#f1f5f9', padding: '16px 12px 8px', borderRadius: 8, border: '1px solid #e2e8f0' }}>
+                                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(24, 1fr)', gap: 4, height: 90, alignItems: 'flex-end' }}>
+                                        {(aiTelemetry?.hourlyDistribution || Array(24).fill(0)).map((count, hour) => {
+                                            const maxCount = Math.max(...(aiTelemetry?.hourlyDistribution || [1]), 1);
+                                            const barHeight = count > 0 ? Math.max(15, Math.round((count / maxCount) * 80)) : 4;
+                                            return (
+                                                <div key={hour} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', height: '100%', justifyContent: 'flex-end' }}>
+                                                    <Tooltip title={`${hour}:00 - ${hour}:59: ${count} yêu cầu`}>
+                                                        <div
+                                                            style={{
+                                                                width: '100%',
+                                                                height: `${barHeight}%`,
+                                                                background: count > 0 ? (count === maxCount ? '#0284c7' : '#38bdf8') : '#cbd5e1',
+                                                                borderRadius: '3px 3px 0 0',
+                                                                cursor: 'pointer',
+                                                                transition: 'height 0.3s ease',
+                                                            }}
+                                                        />
+                                                    </Tooltip>
+                                                    <span style={{ fontSize: 10, color: '#64748b', marginTop: 4 }}>{hour}</span>
+                                                </div>
+                                            );
+                                        })}
+                                    </div>
+                                    <div style={{ textAlign: 'center', fontSize: 11, color: '#64748b', marginTop: 6 }}>
+                                        Biểu đồ phân bổ lưu lượng theo từng giờ (0h - 23h). Cột cao nhất là khung giờ cao điểm.
+                                    </div>
+                                </div>
+                            </div>
+
+                            {/* Section 2: Ai dùng & Dùng bao nhiêu */}
+                            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 16, marginBottom: 24 }}>
+                                <div>
+                                    <div style={{ fontWeight: 600, fontSize: 14, color: '#1e293b', marginBottom: 8, display: 'flex', alignItems: 'center', gap: 6 }}>
+                                        <Users size={16} color="#8b5cf6" />
+                                        <span>Ai sử dụng (Caller / Workspace / API Key)</span>
+                                    </div>
+                                    <div style={{ border: '1px solid #e2e8f0', borderRadius: 8, overflow: 'hidden' }}>
+                                        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
+                                            <thead style={{ background: '#f8fafc', borderBottom: '1px solid #e2e8f0', color: '#64748b', textAlign: 'left' }}>
+                                                <tr>
+                                                    <th style={{ padding: '8px 12px' }}>Đối tượng gọi</th>
+                                                    <th style={{ padding: '8px 12px', textAlign: 'right' }}>Lượt gọi</th>
+                                                    <th style={{ padding: '8px 12px', textAlign: 'right' }}>Tokens</th>
+                                                    <th style={{ padding: '8px 12px', textAlign: 'right' }}>Lần cuối</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                {(aiTelemetry?.callers || []).length > 0 ? (
+                                                    (aiTelemetry?.callers || []).slice(0, 5).map((c, idx) => (
+                                                        <tr key={idx} style={{ borderBottom: '1px solid #f1f5f9' }}>
+                                                            <td style={{ padding: '8px 12px', fontWeight: 500 }}>{c.caller}</td>
+                                                            <td style={{ padding: '8px 12px', textAlign: 'right' }}>{c.requestCount}</td>
+                                                            <td style={{ padding: '8px 12px', textAlign: 'right' }}>{c.totalTokens.toLocaleString()}</td>
+                                                            <td style={{ padding: '8px 12px', textAlign: 'right', fontSize: 11, color: '#64748b' }}>
+                                                                {new Date(c.lastActive).toLocaleTimeString('vi-VN')}
+                                                            </td>
+                                                        </tr>
+                                                    ))
+                                                ) : (
+                                                    <tr>
+                                                        <td colSpan={4} style={{ padding: 16, textAlign: 'center', color: '#94a3b8' }}>Chưa có dữ liệu gọi API</td>
+                                                    </tr>
+                                                )}
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </div>
+
+                                <div>
+                                    <div style={{ fontWeight: 600, fontSize: 14, color: '#1e293b', marginBottom: 8, display: 'flex', alignItems: 'center', gap: 6 }}>
+                                        <Cpu size={16} color="#10b981" />
+                                        <span>Mô hình sử dụng (Dùng như thế nào)</span>
+                                    </div>
+                                    <div style={{ border: '1px solid #e2e8f0', borderRadius: 8, padding: 16, background: '#f8fafc' }}>
+                                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>
+                                            {(aiTelemetry?.models || []).length > 0 ? (
+                                                (aiTelemetry?.models || []).map((m, idx) => (
+                                                    <Tag key={idx} color="geekblue" style={{ fontSize: 13, padding: '4px 10px' }}>
+                                                        {m.model}: <strong>{m.requestCount} lượt</strong>
+                                                    </Tag>
+                                                ))
+                                            ) : (
+                                                <span style={{ color: '#94a3b8', fontSize: 13 }}>Chưa có model nào được ghi nhận</span>
+                                            )}
+                                        </div>
+                                        <div style={{ fontSize: 12, color: '#64748b', lineHeight: 1.6, borderTop: '1px solid #e2e8f0', paddingTop: 10 }}>
+                                            💡 <strong>Quy chế vận hành:</strong> Khi nhận yêu cầu, hệ thống gửi tới <strong>Cloud Direct (Upstream B.AI / OpenAI)</strong> trước. Nếu Cloud API bị lỗi hoặc quá tải (5xx / 429) và máy local online, hệ thống mới tự động chuyển sang <strong>Local Model</strong>.
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            {/* Section 3: Recent Activity Log */}
+                            <div>
+                                <div style={{ fontWeight: 600, fontSize: 14, color: '#1e293b', marginBottom: 8, display: 'flex', alignItems: 'center', gap: 6 }}>
+                                    <Activity size={16} color="#f59e0b" />
+                                    <span>Nhật ký gọi AI gần nhất</span>
+                                </div>
+                                <div style={{ border: '1px solid #e2e8f0', borderRadius: 8, overflow: 'hidden' }}>
+                                    <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
+                                        <thead style={{ background: '#f8fafc', borderBottom: '1px solid #e2e8f0', color: '#64748b', textAlign: 'left' }}>
+                                            <tr>
+                                                <th style={{ padding: '8px 12px' }}>Thời gian</th>
+                                                <th style={{ padding: '8px 12px' }}>Caller / Nguồn gọi</th>
+                                                <th style={{ padding: '8px 12px' }}>Model</th>
+                                                <th style={{ padding: '8px 12px' }}>Tuyến đường</th>
+                                                <th style={{ padding: '8px 12px', textAlign: 'right' }}>Tokens</th>
+                                                <th style={{ padding: '8px 12px', textAlign: 'right' }}>Độ trễ</th>
+                                                <th style={{ padding: '8px 12px', textAlign: 'center' }}>Trạng thái</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            {(aiTelemetry?.recentLogs || []).length > 0 ? (
+                                                (aiTelemetry?.recentLogs || []).slice(0, 10).map((log, idx) => (
+                                                    <tr key={idx} style={{ borderBottom: '1px solid #f1f5f9' }}>
+                                                        <td style={{ padding: '8px 12px', color: '#64748b' }}>
+                                                            {new Date(log.timestamp).toLocaleTimeString('vi-VN')}
+                                                        </td>
+                                                        <td style={{ padding: '8px 12px', fontWeight: 500 }}>{log.caller}</td>
+                                                        <td style={{ padding: '8px 12px' }}><code>{log.model}</code></td>
+                                                        <td style={{ padding: '8px 12px' }}>
+                                                            {log.route === 'cloud_direct' ? (
+                                                                <Tag color="green">Cloud Direct</Tag>
+                                                            ) : (
+                                                                <Tag color="orange">Local Fallback</Tag>
+                                                            )}
+                                                        </td>
+                                                        <td style={{ padding: '8px 12px', textAlign: 'right' }}>{log.totalTokens}</td>
+                                                        <td style={{ padding: '8px 12px', textAlign: 'right' }}>{log.latencyMs}ms</td>
+                                                        <td style={{ padding: '8px 12px', textAlign: 'center' }}>
+                                                            {log.status === 'success' ? (
+                                                                <Tag color="success">Thành công</Tag>
+                                                            ) : (
+                                                                <Tag color="error">Lỗi</Tag>
+                                                            )}
+                                                        </td>
+                                                    </tr>
+                                                ))
+                                            ) : (
+                                                <tr>
+                                                    <td colSpan={7} style={{ padding: 16, textAlign: 'center', color: '#94a3b8' }}>Chưa có nhật ký gọi AI</td>
+                                                </tr>
+                                            )}
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </PanelCard>
+                    </div>
                 </div>
             )}
 

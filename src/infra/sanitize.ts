@@ -15,12 +15,11 @@ const HTML_ENTITIES: Record<string, string> = {
     '>': '&gt;',
     '"': '&quot;',
     "'": '&#x27;',
-    '/': '&#x2F;',
     '`': '&#96;',
 };
 
 function escapeHtml(str: string): string {
-    return str.replace(/[&<>"'/`]/g, (char) => HTML_ENTITIES[char] || char);
+    return str.replace(/[&<>"'`]/g, (char) => HTML_ENTITIES[char] || char);
 }
 
 // ── XSS pattern detection ──

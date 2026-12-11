@@ -36,7 +36,11 @@ export const aiController = {
     }),
 
     chatCompletions: asyncHandler(async (req: Request, res: Response) => {
-        const completion = await aiService.complete(req.body || {});
+        const callerHeader = req.header('x-caller-id') || req.header('x-workspace-id') || req.header('user-agent') || 'AI Gateway Client';
+        const completion = await aiService.complete({
+            ...(req.body || {}),
+            caller: (req.body as any)?.caller || callerHeader,
+        });
         res.setHeader('X-Nemark-AI-Provider', completion.provider);
         res.json(withoutProvider(completion));
     }),

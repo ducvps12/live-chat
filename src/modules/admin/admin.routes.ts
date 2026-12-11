@@ -31,6 +31,7 @@ router.delete('/users/:userId', adminController.deleteUser);
 router.get('/bots', adminController.listBots);
 router.patch('/bots/:botId/toggle', adminController.toggleBot);
 router.get('/ai/health', adminController.aiHealth);
+router.get('/ai/telemetry', adminController.aiTelemetry);
 router.get('/messages/recent', adminController.recentMessages);
 router.get('/collections', adminController.collections);
 router.get('/deep-stats', adminController.deepStats);

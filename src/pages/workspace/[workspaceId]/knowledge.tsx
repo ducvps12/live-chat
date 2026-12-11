@@ -31,6 +31,7 @@ type ImportMode = 'url' | 'sheet' | 'text';
 const sourceLabel = (source: string) => {
     if (source === 'google_sheets') return { label: 'Google Sheets', color: 'green' };
     if (source === 'pasted_text') return { label: 'Văn bản', color: 'purple' };
+    if (source === 'chat_history_miner') return { label: 'Học từ Chat', color: 'gold' };
     if (source?.startsWith('website:')) return { label: 'Website', color: 'blue' };
     return { label: 'Thủ công', color: 'default' };
 };
@@ -46,6 +47,27 @@ export default function KnowledgePage() {
     const [importOpen, setImportOpen] = useState(false);
     const [importMode, setImportMode] = useState<ImportMode>('url');
     const [importing, setImporting] = useState(false);
+    const [mining, setMining] = useState(false);
+
+    const handleMineHistory = async () => {
+        if (!workspaceId) return;
+        setMining(true);
+        const hide = message.loading('AI đang quét và trích xuất tri thức từ toàn bộ lịch sử chat...', 0);
+        try {
+            const res = await httpClient.post(`/workspaces/${workspaceId}/knowledge/mine-history`, { limit: 40 });
+            hide();
+            if (res.data?.success) {
+                const d = res.data.data;
+                message.success(`AI đã quét ${d.dialoguesAnalyzed} hội thoại, đúc kết ${d.entriesExtracted} mục Q&A và lưu mới ${d.entriesSaved} mục vào Kho tri thức!`, 5);
+                fetchEntries();
+            }
+        } catch (err: any) {
+            hide();
+            message.error(err.response?.data?.message || 'Có lỗi khi khai thác lịch sử chat');
+        } finally {
+            setMining(false);
+        }
+    };
     const [editingEntry, setEditingEntry] = useState<KnowledgeEntry | null>(null);
     const [form] = Form.useForm();
     const [importForm] = Form.useForm();
@@ -195,6 +217,19 @@ export default function KnowledgePage() {
                             </Paragraph>
                         </div>
                         <Space wrap>
+                            <Button
+                                loading={mining}
+                                icon={<BookOpen size={14} style={{ marginRight: 4, verticalAlign: 'middle' }} />}
+                                onClick={handleMineHistory}
+                                style={{
+                                    borderColor: '#f59e0b',
+                                    color: '#d97706',
+                                    background: '#fffbeb',
+                                    fontWeight: 600,
+                                }}
+                            >
+                                🧠 Tự động học từ lịch sử chat
+                            </Button>
                             <Button icon={<PlusOutlined />} onClick={() => openManual()}>Thêm thủ công</Button>
                             <Button type="primary" icon={<ThunderboltOutlined />} onClick={() => setImportOpen(true)}>Nạp nhanh</Button>
                         </Space>

@@ -6,6 +6,7 @@ import macroRoutes from './modules/macro/macro.routes';
 import externalSessionRoutes from './modules/external-session/externalSession.routes';
 import uploadRoutes from './modules/upload/upload.routes';
 import { facebookPublicRoutes } from './modules/facebook/facebook.routes';
+import { telegramPublicRoutes } from './modules/telegram/telegram.routes';
 import chatbotRoutes from './modules/chatbot/chatbot.routes';
 import distributionRoutes from './modules/distribution/distribution.routes';
 import businessHoursRoutes from './modules/business-hours/businessHours.routes';
@@ -37,6 +38,7 @@ rootRouter.use('/macros', macroRoutes);
 rootRouter.use('/external-sessions', externalSessionRoutes);
 rootRouter.use('/upload', uploadRoutes);
 rootRouter.use('/facebook', facebookPublicRoutes); // Facebook webhook & OAuth callback (public — no auth)
+rootRouter.use('/telegram', telegramPublicRoutes); // Telegram webhook (public — no auth)
 rootRouter.use('/chatbots', chatbotRoutes); // AI Chatbot management + auto-reply
 rootRouter.use('/distribution-rules', distributionRoutes); // Auto-routing rules
 rootRouter.use('/business-hours', businessHoursRoutes); // Working hours config

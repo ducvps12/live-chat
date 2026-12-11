@@ -14,6 +14,7 @@ router.use(requireAuth, scopeCheck);
 router.post('/sync', requirePermission(PERMISSIONS.WORKSPACE_UPDATE), knowledgeController.syncFromSheet);
 router.post('/import-url', requirePermission(PERMISSIONS.WORKSPACE_UPDATE), knowledgeController.importFromUrl);
 router.post('/import-text', requirePermission(PERMISSIONS.WORKSPACE_UPDATE), knowledgeController.importFromText);
+router.post('/mine-history', requirePermission(PERMISSIONS.WORKSPACE_UPDATE), knowledgeController.mineHistory);
 
 // ────────── Search / Suggest ──────────
 router.get('/search', knowledgeController.search);

@@ -45,6 +45,10 @@ router.get('/sync/status', zaloController.getSyncStatus);        // GET — poll
 router.get('/groups', zaloController.getGroups);                  // GET — list all Zalo groups
 router.get('/groups/:groupId/members', zaloController.getGroupMembers); // GET — members of a group
 router.delete('/groups/:groupId/members/:userId', zaloController.kickMember); // DELETE — kick member from group
+
+// ── Historical Sync ──
+router.post('/sync', zaloController.startSync);                  // POST — start full history sync
+router.get('/sync/status', zaloController.getSyncStatus);        // GET — poll sync progress
 router.post('/groups/sync-all-to-leads', zaloController.bulkSyncGroupsToLeads); // POST — bulk sync all groups → leads
 router.post('/groups/:groupId/auto-friend', zaloController.autoFriendGroup); // POST — auto-friend group members
 
@@ -55,5 +59,10 @@ router.get('/auto-friend/status', zaloController.getAutoFriendStatus); // GET ?g
 router.get('/analyze/:userId', zaloController.analyzeMember);      // GET — analyze single member
 router.post('/analyze/batch', zaloController.batchAnalyzeMembers); // POST { userIds: [] }
 
-export const zaloRoutes = router;
+// ── Group Audit & Community Engagement ──
+router.get('/groups/audit-logs', zaloController.getGroupAuditLogs);
+router.get('/groups/:groupId/settings', zaloController.getGroupSettings);
+router.post('/groups/:groupId/settings', zaloController.saveGroupSettings);
+router.post('/groups/simulate', zaloController.simulateGroupEngagement);
 
+export const zaloRoutes = router;

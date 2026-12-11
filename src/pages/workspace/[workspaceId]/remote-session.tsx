@@ -88,14 +88,32 @@ function renderZaloContent(content: string, isAgent: boolean, stickerUrl?: strin
             <img
                 src={stickerUrl}
                 alt="Sticker"
+                referrerPolicy="no-referrer"
+                crossOrigin="anonymous"
                 style={{ maxWidth: 150, maxHeight: 150, display: 'block' }}
-                onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }}
+                onError={(e) => {
+                    const target = e.target as HTMLImageElement;
+                    const parent = target.parentElement;
+                    if (parent) {
+                        const fallback = document.createElement('div');
+                        fallback.style.display = 'inline-flex';
+                        fallback.style.alignItems = 'center';
+                        fallback.style.gap = '6px';
+                        fallback.style.padding = '4px 10px';
+                        fallback.style.borderRadius = '8px';
+                        fallback.style.background = isAgent ? 'rgba(255,255,255,0.18)' : '#f1f5f9';
+                        fallback.style.color = isAgent ? '#fff' : '#475569';
+                        fallback.innerHTML = '<span style="font-size: 18px;">🎭</span><span style="font-size: 12px; font-weight: 500;">Nhãn dán Zalo</span>';
+                        parent.insertBefore(fallback, target);
+                    }
+                    target.style.display = 'none';
+                }}
             />
         );
     }
 
     // Detect sticker pattern from normalizeMessageContent: [Sticker:id:cateId:type]
-    const stickerMatch = content.match(/^\[Sticker:(\d+):(\d+):(\d+)\]$/);
+    const stickerMatch = content.match(/\[Sticker:(\d+):(\d+):(\d+)\]/);
     if (stickerMatch) {
         const stickerId = stickerMatch[1];
         // Try common Zalo sticker CDN patterns
@@ -107,19 +125,49 @@ function renderZaloContent(content: string, isAgent: boolean, stickerUrl?: strin
             <img
                 src={urls[0]}
                 alt="Sticker"
+                referrerPolicy="no-referrer"
+                crossOrigin="anonymous"
                 style={{ maxWidth: 150, maxHeight: 150, display: 'block' }}
                 onError={(e) => {
                     const target = e.target as HTMLImageElement;
                     if (target.src === urls[0]) { target.src = urls[1]; }
-                    else { target.style.display = 'none'; }
+                    else {
+                        const parent = target.parentElement;
+                        if (parent) {
+                            const fallback = document.createElement('div');
+                            fallback.style.display = 'inline-flex';
+                            fallback.style.alignItems = 'center';
+                            fallback.style.gap = '6px';
+                            fallback.style.padding = '4px 10px';
+                            fallback.style.borderRadius = '8px';
+                            fallback.style.background = isAgent ? 'rgba(255,255,255,0.18)' : '#f1f5f9';
+                            fallback.style.color = isAgent ? '#fff' : '#475569';
+                            fallback.innerHTML = '<span style="font-size: 18px;">🎭</span><span style="font-size: 12px; font-weight: 500;">Nhãn dán Zalo</span>';
+                            parent.insertBefore(fallback, target);
+                        }
+                        target.style.display = 'none';
+                    }
                 }}
             />
         );
     }
 
-    // [Media/Sticker] fallback — show emoji placeholder
-    if (content === '[Media/Sticker]') {
-        return <div style={{ fontSize: 40, lineHeight: 1 }}>🎭</div>;
+    // [Media/Sticker] fallback — show styled sticker badge
+    if (content === '[Media/Sticker]' || content === '🎭 Sticker') {
+        return (
+            <div style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 6,
+                padding: '4px 10px',
+                borderRadius: 8,
+                background: isAgent ? 'rgba(255,255,255,0.18)' : '#f1f5f9',
+                color: isAgent ? '#fff' : '#475569',
+            }}>
+                <span style={{ fontSize: 18 }}>🎭</span>
+                <span style={{ fontSize: 12, fontWeight: 500 }}>Nhãn dán Zalo</span>
+            </div>
+        );
     }
 
     // If message already has image attachments rendered, skip inline image URL detection

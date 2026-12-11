@@ -81,5 +81,22 @@ export const zaloService = {
         const res = await httpClient.delete(`/workspaces/${workspaceId}/zalo/groups/${groupId}/members/${userId}`);
         return res.data;
     },
+    getGroupAuditLogs: async (workspaceId: string, groupId?: string) => {
+        const res = await httpClient.get(`/workspaces/${workspaceId}/zalo/groups/audit-logs`, {
+            params: groupId ? { groupId } : undefined,
+        });
+        return res.data;
+    },
+    getGroupSettings: async (workspaceId: string, groupId: string) => {
+        const res = await httpClient.get(`/workspaces/${workspaceId}/zalo/groups/${groupId}/settings`);
+        return res.data;
+    },
+    saveGroupSettings: async (workspaceId: string, groupId: string, data: { moderation?: any; engagement?: any }) => {
+        const res = await httpClient.post(`/workspaces/${workspaceId}/zalo/groups/${groupId}/settings`, data);
+        return res.data;
+    },
+    simulateGroupEngagement: async (workspaceId: string, data: { senderName: string; content: string }) => {
+        const res = await httpClient.post(`/workspaces/${workspaceId}/zalo/groups/simulate`, data);
+        return res.data;
+    },
 };
-

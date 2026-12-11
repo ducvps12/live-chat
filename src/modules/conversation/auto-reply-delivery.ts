@@ -1,4 +1,4 @@
-export type ExternalAutoReplyChannel = 'facebook' | 'messenger' | 'zalo';
+export type ExternalAutoReplyChannel = 'facebook' | 'messenger' | 'zalo' | 'telegram' | 'tiktok';
 
 export interface DurableAutoReplyPlan {
     version: 1;
@@ -61,7 +61,7 @@ export function appendAutoReplyTrace(
 
 export function isExternalAutoReplyChannel(channel: unknown): channel is ExternalAutoReplyChannel {
     const value = String(channel || '').toLowerCase();
-    return value === 'facebook' || value === 'messenger' || value === 'zalo';
+    return value === 'facebook' || value === 'messenger' || value === 'zalo' || value === 'telegram' || value === 'tiktok';
 }
 
 export function autoReplyPartClientMessageId(targetMessageId: string, partIndex: number): string {

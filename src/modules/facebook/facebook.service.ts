@@ -766,8 +766,13 @@ class FacebookService {
                     const result = await this.syncPageConversations(workspaceId, pageDbId);
                     totalSynced += result.synced;
                     totalSkipped += result.skipped;
-                } catch (err) {
-                    console.warn(`[FacebookService]   ⚠ Failed to sync page ${page.pageName}:`, err);
+                } catch (err: any) {
+                    const isTokenError = err?.message?.includes('access token') || err?.message?.includes('Sessions for the user');
+                    if (isTokenError) {
+                        console.warn(`[FacebookService]   ⚠️ Page "${page.pageName}" access token expired. Re-authentication required.`);
+                    } else {
+                        console.warn(`[FacebookService]   ⚠ Failed to sync page ${page.pageName}:`, err?.message || err);
+                    }
                 }
             }
 

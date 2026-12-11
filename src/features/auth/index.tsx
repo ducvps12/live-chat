@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Alert, Button, Divider, Form, Input, message } from 'antd';
-import { ArrowRight, Lock, Mail } from 'lucide-react';
+import { ArrowRight, LayoutGrid, Lock, Mail } from 'lucide-react';
 import { useRouter } from 'next/router';
 import { useLogin } from '../../domains/auth/auth.hooks';
 import { useRecaptcha } from '../../lib/hooks/useRecaptcha';
@@ -149,13 +149,39 @@ export default function AuthLoginFeature() {
     };
 
     return (
-        <div className="enterprise-card auth-card" style={{ padding: '34px 36px' }}>
-            <div style={{ marginBottom: 26 }}>
-                <span className="enterprise-kicker">Đăng nhập workspace</span>
-                <h1 style={{ margin: '14px 0 8px', color: 'var(--ent-text)', fontSize: 28, lineHeight: 1.2, fontWeight: 900, letterSpacing: 0 }}>
+        <div
+            className="enterprise-card auth-card"
+            style={{
+                padding: '38px 36px 32px',
+                borderRadius: 24,
+                background: '#ffffff',
+                border: '1px solid #f1f5f9',
+                boxShadow: '0 20px 50px -12px rgba(15, 23, 42, 0.08), 0 0 0 1px rgba(226, 232, 240, 0.7)',
+            }}
+        >
+            <div style={{ marginBottom: 22 }}>
+                <div
+                    style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: 6,
+                        padding: '4px 12px',
+                        borderRadius: 999,
+                        background: '#eff6ff',
+                        border: '1px solid #dbeafe',
+                        color: '#2563eb',
+                        fontSize: 12,
+                        fontWeight: 750,
+                        marginBottom: 14,
+                    }}
+                >
+                    <LayoutGrid size={13} />
+                    <span>Đăng nhập workspace</span>
+                </div>
+                <h1 style={{ margin: 0, color: '#0f172a', fontSize: 28, lineHeight: 1.2, fontWeight: 900, letterSpacing: '-0.025em' }}>
                     Chào mừng bạn trở lại
                 </h1>
-                <p style={{ margin: 0, color: 'var(--ent-text-muted)', fontSize: 14, lineHeight: 1.65 }}>
+                <p style={{ margin: '8px 0 0', color: '#64748b', fontSize: 13.5, lineHeight: 1.6 }}>
                     Đăng nhập để tiếp tục xử lý hội thoại và theo dõi hoạt động của đội ngũ.
                 </p>
             </div>
@@ -166,7 +192,7 @@ export default function AuthLoginFeature() {
                     message={errorMsg}
                     type="error"
                     showIcon
-                    style={{ marginBottom: 20, borderRadius: 8 }}
+                    style={{ marginBottom: 20, borderRadius: 10 }}
                 />
             )}
 
@@ -177,16 +203,18 @@ export default function AuthLoginFeature() {
                 loading={googleLoading}
                 onClick={handleGoogleLogin}
                 style={{
-                    height: 46,
-                    borderRadius: 10,
-                    border: '1px solid var(--ent-border)',
-                    background: '#fff',
-                    color: 'var(--ent-text)',
-                    fontWeight: 750,
+                    height: 48,
+                    borderRadius: 12,
+                    border: '1px solid #e2e8f0',
+                    background: '#ffffff',
+                    color: '#1e293b',
+                    fontSize: 14,
+                    fontWeight: 700,
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
                     gap: 10,
+                    boxShadow: '0 1px 2px rgba(0, 0, 0, 0.04)',
                 }}
             >
                 <svg width="18" height="18" viewBox="0 0 48 48" style={{ flexShrink: 0 }}>
@@ -198,7 +226,7 @@ export default function AuthLoginFeature() {
                 Tiếp tục với Google
             </Button>
 
-            <Divider style={{ margin: '18px 0', color: 'var(--ent-text-muted)', fontSize: 12 }}>
+            <Divider style={{ margin: '20px 0', color: '#94a3b8', fontSize: 12.5, fontWeight: 500 }}>
                 hoặc đăng nhập bằng email
             </Divider>
 
@@ -211,32 +239,34 @@ export default function AuthLoginFeature() {
                 initialValues={{ email: typeof router.query.email === 'string' ? router.query.email : undefined }}
             >
                 <Form.Item
-                    label={<span style={{ fontSize: 13, fontWeight: 750, color: 'var(--ent-text)' }}>Email</span>}
+                    label={<span style={{ fontSize: 13, fontWeight: 700, color: '#1e293b' }}>Email</span>}
                     name="email"
                     rules={[
                         { required: true, message: 'Vui lòng nhập email.' },
                         { type: 'email', message: 'Email không đúng định dạng.' },
                     ]}
+                    style={{ marginBottom: 16 }}
                 >
                     <Input
-                        prefix={<Mail size={16} color="var(--ent-text-muted)" />}
-                        placeholder="admin@company.vn"
+                        prefix={<Mail size={16} color="#94a3b8" style={{ marginRight: 6 }} />}
+                        placeholder="vipdaichienthucung@gmail.com"
                         autoComplete="email"
                         autoFocus
-                        style={{ height: 48, borderRadius: 10 }}
+                        style={{ height: 48, borderRadius: 12, border: '1px solid #e2e8f0', background: '#f8fafc' }}
                     />
                 </Form.Item>
 
                 <Form.Item
-                    label={<span style={{ fontSize: 13, fontWeight: 750, color: 'var(--ent-text)' }}>Mật khẩu</span>}
+                    label={<span style={{ fontSize: 13, fontWeight: 700, color: '#1e293b' }}>Mật khẩu</span>}
                     name="password"
                     rules={[{ required: true, message: 'Vui lòng nhập mật khẩu.' }]}
+                    style={{ marginBottom: 20 }}
                 >
                     <Input.Password
-                        prefix={<Lock size={16} color="var(--ent-text-muted)" />}
+                        prefix={<Lock size={16} color="#94a3b8" style={{ marginRight: 6 }} />}
                         placeholder="Nhập mật khẩu"
                         autoComplete="current-password"
-                        style={{ height: 48, borderRadius: 10 }}
+                        style={{ height: 48, borderRadius: 12, border: '1px solid #e2e8f0', background: '#f8fafc' }}
                     />
                 </Form.Item>
 
@@ -254,11 +284,16 @@ export default function AuthLoginFeature() {
                         loading={isPending}
                         style={{
                             height: 48,
-                            borderRadius: 10,
-                            background: 'var(--ent-primary)',
+                            borderRadius: 12,
+                            background: '#3b82f6',
                             border: 'none',
-                            fontWeight: 850,
-                            boxShadow: '0 8px 18px rgba(37,99,235,0.18)',
+                            fontSize: 15,
+                            fontWeight: 750,
+                            boxShadow: '0 6px 20px rgba(59, 130, 246, 0.35)',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            gap: 8,
                         }}
                     >
                         Đăng nhập

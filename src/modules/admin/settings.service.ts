@@ -37,6 +37,7 @@ export const SETTINGS_KEYS = {
 
     // AI gateway
     AI_PROVIDER: 'ai_provider',
+    AI_OPENAI_BASE_URL: 'ai_openai_base_url',
     AI_OPENAI_API_KEY: 'ai_openai_api_key',
     AI_OPENAI_MODEL: 'ai_openai_model',
     AI_OLLAMA_BASE_URL: 'ai_ollama_base_url',

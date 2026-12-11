@@ -44,7 +44,7 @@ const bootstrap = async () => {
     app.use((req, res, next) => {
         const p = req.path;
         const origin = req.headers.origin;
-        if (p.includes('/public/') || p.startsWith('/v1/') || p.startsWith('/api/facebook/') || p.startsWith('/widget/')) {
+        if (p.includes('/public/') || p.startsWith('/v1/') || p.startsWith('/api/facebook/') || p.startsWith('/api/telegram/') || p.startsWith('/widget/')) {
             res.setHeader('Access-Control-Allow-Origin', origin || '*');
             res.setHeader('Access-Control-Allow-Credentials', 'true');
             res.setHeader('Access-Control-Allow-Methods', 'GET,HEAD,PUT,PATCH,POST,DELETE,OPTIONS');

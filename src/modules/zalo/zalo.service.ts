@@ -32,6 +32,8 @@ import prisma from '../../infra/prisma';
 import { resolveZaloSendAccount } from '../conversation/zalo-identity.helpers';
 import { SETTINGS_KEYS, settingsService } from '../admin/settings.service';
 import { zaloNetworkProfileService } from './zalo-network-profile.service';
+import { zaloGroupModerationService } from './zalo-group-moderation.service';
+import { zaloGroupEngagementService } from './zalo-group-engagement.service';
 
 const zaloSendAccountError = (error: 'ACCOUNT_NOT_IN_WORKSPACE' | 'ACCOUNT_OFFLINE' | 'NO_CONNECTED_ACCOUNT' | 'AMBIGUOUS_ACCOUNT') => {
     switch (error) {
@@ -557,7 +559,7 @@ class ZaloService {
                     zaloUserId: message.senderId,
                     displayName: message.senderName,
                     source: message.threadType === 'group' ? 'group' : 'stranger',
-                    lastMessagePreview: message.content?.substring(0, 100) || '[Đính kèm]',
+                    lastMessagePreview: message.msgType === 'sticker' ? '🎭 Nhãn dán' : (message.content?.substring(0, 100) || '[Đính kèm]'),
                 });
             } catch (err) {
                 console.error(`[ZaloService] Failed to upsert contact:`, err);
@@ -642,7 +644,10 @@ class ZaloService {
                  
                  // If no URL from infra, try to extract sticker ID from content pattern [Sticker:id:cateId:type]
                  if (!stickerImageUrl && message.content) {
-                     const stickerMatch = message.content.match(/\[Sticker:(\d+):(\d+):(\d+)\]/);
+                     const decodedContent = (message.content || '')
+                         .replace(/&amp;/g, '&').replace(/&#x2F;/g, '/')
+                         .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"');
+                     const stickerMatch = decodedContent.match(/\[Sticker:(\d+):(\d+):(\d+)\]/);
                      if (stickerMatch) {
                          stickerImageUrl = `https://zalo-api.zadn.vn/api/emoticon/sticker/webpc?eid=${stickerMatch[1]}&size=240`;
                          console.log(`[ZaloService] Sticker URL recovered from content pattern: eid=${stickerMatch[1]}`);
@@ -733,6 +738,63 @@ class ZaloService {
                     message.threadType,
                 );
             } else {
+                if (isGroupMsg && contentText) {
+                    const activeSessionId = accountId || (await (async () => {
+                        const accounts = await zaloAccountRepo.findByWorkspaceId(workspaceId);
+                        const conn = accounts.find(a => isZaloSessionConnected(a.id.toString()));
+                        return conn?.id.toString() || '';
+                    })());
+
+                    // 1. Audit & Anti-Spam Shield for Groups
+                    const modResult = await zaloGroupModerationService.auditAndModerateMessage({
+                        workspaceId,
+                        sessionId: activeSessionId,
+                        groupId: message.threadId,
+                        groupName: groupName || conversationName,
+                        senderId: message.senderId,
+                        senderName: senderDisplayName,
+                        msgId: message.msgId,
+                        cliMsgId: message.cliMsgId,
+                        content: contentText,
+                    });
+
+                    if (modResult.isSpam) {
+                        console.log(`[ZaloService] 🚫 Spam blocked in group ${message.threadId} (${modResult.category})`);
+                        return;
+                    }
+
+                    // 2. Bot Group Engagement (Persona Phạm Trọng Dương) — Disabled by default, with loop protection
+                    void (async () => {
+                        try {
+                            if (message.isSelf) return;
+
+                            const evalResult = zaloGroupEngagementService.evaluateTrigger({
+                                workspaceId,
+                                groupId: message.threadId,
+                                senderName: senderDisplayName,
+                                content: contentText,
+                            });
+
+                            if (evalResult.shouldEngage && evalResult.triggerType && activeSessionId) {
+                                console.log(`[ZaloService] 💬 Triggering group engagement for group ${message.threadId}: ${evalResult.reason}`);
+                                await zaloGroupEngagementService.executeEngagement({
+                                    workspaceId,
+                                    sessionId: activeSessionId,
+                                    groupId: message.threadId,
+                                    senderId: message.senderId,
+                                    senderName: senderDisplayName,
+                                    msgId: message.msgId,
+                                    cliMsgId: message.cliMsgId,
+                                    content: contentText,
+                                    triggerType: evalResult.triggerType,
+                                });
+                            }
+                        } catch (engErr) {
+                            console.warn('[ZaloService] Group engagement error:', engErr);
+                        }
+                    })();
+                }
+
                 // ── Incoming from others: route as visitor message ──
                 await conversationService.handleIncomingZaloMessage(
                     workspaceId,

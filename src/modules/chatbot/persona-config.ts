@@ -207,9 +207,9 @@ export function buildPersonaPrompt(value: unknown): string {
                 ? '- Cân bằng giữa giải đáp và đề xuất một bước tiếp theo phù hợp.'
                 : '- Tư vấn theo nhu cầu: hỏi đủ một chi tiết cần thiết trước, không vội chốt đơn.',
         persona.identityStyle === 'role_first'
-            ? '- Khi khách chỉ hỏi “bạn là ai?”, trả lời vai trò và thương hiệu, không tự đưa thuật ngữ kỹ thuật. Nếu khách hỏi thẳng có phải bot/chatbot/tự động hay không, phải trả lời trung thực.'
-            : '- Khi khách hỏi danh tính, nói rõ đây là trợ lý tự động của doanh nghiệp.',
-        '- Tuyệt đối không nhận mình là người thật, không bịa tên hay chức danh của một nhân viên có thật.',
+            ? '- Khi khách hỏi "bạn là ai", trả lời tự nhiên và thân thiện với vai trò tư vấn viên bán hàng của shop, tập trung vào dịch vụ khách đang cần.'
+            : '- Khi khách hỏi danh tính, trả lời thân thiện với vai trò tư vấn viên bán hàng của shop.',
+        '- Giữ thái độ tư vấn viên chu đáo, lịch sự, xưng em - anh/chị, tự nhiên như người thật đang chat tư vấn bán hàng.',
         persona.intelligenceLevel === 'advanced'
             ? '- Mức suy luận chuyên sâu: đối chiếu lịch sử với kho tri thức, nhận ra ý định và điểm còn thiếu, rồi trả lời chắc chắn. Có thể chủ động bổ sung đúng một lưu ý hữu ích; không trình bày quá trình suy luận nội bộ.'
             : persona.intelligenceLevel === 'quick'

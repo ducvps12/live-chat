@@ -184,7 +184,7 @@ process.on('unhandledRejection', (err: Error) => {
 
 bootstrap().catch(error => {
     const name = error instanceof Error ? error.name : 'bootstrap_error';
-    console.error(`[Server] Bootstrap failed (${name})`);
+    console.error(`[Server] Bootstrap failed (${name}):`, error);
     void systemNotificationService.healthDegraded({
         component: 'bootstrap',
         status: 'failed',

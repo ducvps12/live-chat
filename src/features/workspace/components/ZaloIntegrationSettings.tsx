@@ -3,7 +3,7 @@ import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import { useRouter } from 'next/router';
 import { Alert, Checkbox, Form, Input, InputNumber, Modal, Progress, Select, Spin, Tooltip, message } from 'antd';
 import { useZaloStatus, useGenerateZaloQR, useDisconnectZalo } from '../../../domains/zalo/zalo.hooks';
-import { Smartphone, RefreshCw, CheckCircle2, ScanLine, Wifi, WifiOff, Zap, Plus, Trash2, Users, Database, Loader2, MessageSquare, ArrowRight, Network } from 'lucide-react';
+import { Smartphone, RefreshCw, CheckCircle2, ScanLine, Wifi, WifiOff, Zap, Plus, Trash2, Users, Database, Loader2, MessageSquare, ArrowRight, Network, ShieldCheck } from 'lucide-react';
 import { zaloService } from '../../../services/zalo.service';
 
 interface ZaloAccount {
@@ -336,24 +336,26 @@ export default function ZaloIntegrationSettings({ workspaceId }: { workspaceId: 
                         {accounts.length > 0 && (
                             <div className="space-y-3">
                                 {accounts.map(account => (
-                                    <div key={account.accountId} className="flex items-center gap-4 rounded-2xl border border-slate-200/70 bg-slate-50/70 transition-all duration-200 hover:border-slate-300/80 hover:shadow-sm" style={{ padding: '16px 20px' }}>
-                                        <div className="relative shrink-0">
-                                            {account.avatar ? (
-                                                <img src={account.avatar} alt={account.name} className="rounded-xl object-cover" style={{ width: 44, height: 44 }} />
-                                            ) : (
-                                                <div className="flex items-center justify-center rounded-xl bg-blue-50 text-blue-600" style={{ width: 44, height: 44, fontSize: 18, fontWeight: 600 }}>
-                                                    {account.name?.charAt(0) || 'Z'}
+                                    <div key={account.accountId} className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 rounded-2xl border border-slate-200/70 bg-slate-50/70 transition-all duration-200 hover:border-slate-300/80 hover:shadow-sm" style={{ padding: '16px 20px' }}>
+                                        <div className="flex items-center gap-3.5 min-w-0">
+                                            <div className="relative shrink-0">
+                                                {account.avatar ? (
+                                                    <img src={account.avatar} alt={account.name} className="rounded-xl object-cover" style={{ width: 44, height: 44 }} />
+                                                ) : (
+                                                    <div className="flex items-center justify-center rounded-xl bg-blue-50 text-blue-600" style={{ width: 44, height: 44, fontSize: 18, fontWeight: 600 }}>
+                                                        {account.name?.charAt(0) || 'Z'}
+                                                    </div>
+                                                )}
+                                                <span className={['absolute -bottom-0.5 -right-0.5 h-3.5 w-3.5 rounded-full border-2 border-white', account.isOnline ? 'bg-emerald-500' : 'bg-slate-300'].join(' ')} />
+                                            </div>
+                                            <div className="min-w-0 flex-1">
+                                                <h4 className="m-0 text-[15px] font-semibold tracking-tight text-slate-900 truncate">{account.name}</h4>
+                                                <div className="flex items-center gap-2 text-[12px] text-slate-500 mt-0.5">
+                                                    {account.isOnline ? (<><Wifi size={12} className="text-emerald-500" /><span className="text-emerald-600 font-medium">Đang hoạt động</span></>) : (<><WifiOff size={12} className="text-slate-400" /><span className="text-amber-600 font-medium">Mất kết nối</span></>)}
                                                 </div>
-                                            )}
-                                            <span className={['absolute -bottom-0.5 -right-0.5 h-3.5 w-3.5 rounded-full border-2 border-white', account.isOnline ? 'bg-emerald-500' : 'bg-slate-300'].join(' ')} />
-                                        </div>
-                                        <div className="min-w-0 flex-1">
-                                            <h4 className="m-0 text-[15px] font-semibold tracking-tight text-slate-900 truncate">{account.name}</h4>
-                                            <div className="flex items-center gap-2 text-[12px] text-slate-500">
-                                                {account.isOnline ? (<><Wifi size={12} className="text-emerald-500" /><span className="text-emerald-600 font-medium">Đang hoạt động</span></>) : (<><WifiOff size={12} className="text-slate-400" /><span className="text-amber-600 font-medium">Mất kết nối</span></>)}
                                             </div>
                                         </div>
-                                        <div className="flex items-center gap-2 shrink-0">
+                                        <div className="flex flex-wrap items-center gap-2 shrink-0">
                                             <Tooltip title="Cấu hình Proxy tĩnh (HTTP/HTTPS/SOCKS5) giữ IP mạng ổn định cho tài khoản này">
                                                 <button onClick={() => void openNetworkProfile(account.accountId)}
                                                     className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-blue-200 bg-blue-50/80 px-3 text-[12px] font-semibold text-blue-700 transition-colors hover:border-blue-300 hover:bg-blue-100">
@@ -429,7 +431,7 @@ export default function ZaloIntegrationSettings({ workspaceId }: { workspaceId: 
                                     </div>
                                 </div>
 
-                                <div className="grid gap-3 md:grid-cols-3">
+                                <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-4">
                                     <div className="rounded-xl border border-slate-200 bg-white p-3.5 flex flex-col justify-between space-y-3">
                                         <div className="space-y-1">
                                             <div className="flex items-center gap-2 text-[13px] font-semibold text-slate-800">
@@ -475,6 +477,22 @@ export default function ZaloIntegrationSettings({ workspaceId }: { workspaceId: 
                                             className="w-full inline-flex h-8 items-center justify-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 text-[11px] font-semibold text-emerald-700 hover:bg-emerald-100 transition-colors"
                                         >
                                             <Users size={13} /> Quản lý Tự động hóa
+                                        </button>
+                                    </div>
+
+                                    <div className="rounded-xl border border-blue-200 bg-blue-50/60 p-3.5 flex flex-col justify-between space-y-3">
+                                        <div className="space-y-1">
+                                            <div className="flex items-center gap-2 text-[13px] font-semibold text-blue-900">
+                                                <ShieldCheck size={15} className="text-blue-600" />
+                                                <span>Audit & Chống Spam Nhóm</span>
+                                            </div>
+                                            <p className="m-0 text-[11px] leading-4 text-slate-600">Shield chặn cờ bạc, link tele + Bot tương tác giữ nhiệt theo phong cách chủ shop.</p>
+                                        </div>
+                                        <button
+                                            onClick={() => router.push(`/workspace/${workspaceId}/groups`)}
+                                            className="w-full inline-flex h-8 items-center justify-center gap-1.5 rounded-lg border border-blue-300 bg-blue-600 text-[11px] font-semibold text-white hover:bg-blue-700 transition-colors shadow-sm"
+                                        >
+                                            <ShieldCheck size={13} /> Quản lý & Audit Nhóm
                                         </button>
                                     </div>
                                 </div>

@@ -1,0 +1,60 @@
+.next/dev/types/validator.ts(7,6): error TS2300: Duplicate identifier 'PagesPageConfig'.
+.next/types/validator.ts(7,6): error TS2300: Duplicate identifier 'PagesPageConfig'.
+src/modules/conversation/conversation.controller.ts(614,50): error TS2339: Property 'forwardMessages' does not exist on type '{ findOrCreate(widgetId: string, visitorId: string, visitorInfo?: Record<string, any>, metadata?: Record<string, any>, forceNew?: boolean): Promise<{ conversation: { ...; }; ... 4 more ...; isNew: boolean; }>; ... 42 more ...; autoSyncLeadFromZalo(workspaceId: string, userId: string, userName: string, avatar: string...'.
+src/modules/conversation/conversation.service.ts(332,17): error TS2353: Object literal may only specify known properties, and 'lastMessageAt' does not exist in type '{ workspaceId: string; widgetId: string; visitorId: string; visitorInfo?: any; status?: string | undefined; priority?: string | undefined; channel?: string | undefined; assignedTo?: string | undefined; metadata?: any; }'.
+src/modules/conversation/conversation.service.ts(460,17): error TS2353: Object literal may only specify known properties, and 'lastMessageAt' does not exist in type '{ workspaceId: string; widgetId: string; visitorId: string; visitorInfo?: any; status?: string | undefined; priority?: string | undefined; channel?: string | undefined; assignedTo?: string | undefined; metadata?: any; }'.
+src/modules/conversation/conversation.service.ts(490,61): error TS2339: Property 'avatar' does not exist on type 'string | number | boolean | JsonObject | JsonArray'.
+  Property 'avatar' does not exist on type 'string'.
+src/modules/conversation/conversation.service.ts(491,59): error TS2339: Property 'name' does not exist on type 'string | number | boolean | JsonObject | JsonArray'.
+  Property 'name' does not exist on type 'string'.
+src/modules/conversation/conversation.service.ts(516,39): error TS18047: 'conversation.visitorInfo' is possibly 'null'.
+src/modules/conversation/conversation.service.ts(516,64): error TS2339: Property 'name' does not exist on type 'string | number | boolean | JsonObject | JsonArray'.
+  Property 'name' does not exist on type 'string'.
+src/modules/conversation/conversation.service.ts(691,17): error TS2353: Object literal may only specify known properties, and 'lastMessageAt' does not exist in type '{ workspaceId: string; widgetId: string; visitorId: string; visitorInfo?: any; status?: string | undefined; priority?: string | undefined; channel?: string | undefined; assignedTo?: string | undefined; metadata?: any; }'.
+src/modules/conversation/conversation.service.ts(715,74): error TS2339: Property 'avatar' does not exist on type 'string | number | boolean | JsonObject | JsonArray'.
+  Property 'avatar' does not exist on type 'string'.
+src/modules/conversation/conversation.service.ts(715,109): error TS2339: Property 'avatar' does not exist on type 'string | number | boolean | JsonObject | JsonArray'.
+  Property 'avatar' does not exist on type 'string'.
+src/modules/conversation/conversation.service.ts(716,72): error TS2339: Property 'name' does not exist on type 'string | number | boolean | JsonObject | JsonArray'.
+  Property 'name' does not exist on type 'string'.
+src/modules/conversation/conversation.service.ts(785,17): error TS2353: Object literal may only specify known properties, and 'lastMessageAt' does not exist in type '{ workspaceId: string; widgetId: string; visitorId: string; visitorInfo?: any; status?: string | undefined; priority?: string | undefined; channel?: string | undefined; assignedTo?: string | undefined; metadata?: any; }'.
+src/modules/distribution/distribution.service.ts(104,29): error TS2352: Conversion of type 'string | number | boolean | JsonObject | JsonArray | null' to type 'IRuleCondition[]' may be a mistake because neither type sufficiently overlaps with the other. If this was intentional, convert the expression to 'unknown' first.
+  Type 'JsonArray' is not comparable to type 'IRuleCondition[]'.
+    Type 'JsonValue' is not comparable to type 'IRuleCondition'.
+      Type 'JsonValue[]' is missing the following properties from type 'IRuleCondition': field, operator, value
+src/modules/external-session/externalSession.service.ts(27,13): error TS2561: Object literal may only specify known properties, but 'createdBy' does not exist in type '{ workspaceId: string; provider?: string | undefined; label: string; status?: string | undefined; createdById: string; browserProfileId: string; proxyConfig?: string | undefined; }'. Did you mean to write 'createdById'?
+src/modules/external-session/externalSession.service.ts(60,27): error TS2339: Property 'toObject' does not exist on type '{ createdBy: { name: string; id: string; email: string; }; controlledBy: { name: string; id: string; email: string; } | null; } & { id: string; workspaceId: string; createdAt: Date; updatedAt: Date; ... 12 more ...; metadataAvatarUrl: string | null; }'.
+src/modules/external-session/externalSession.service.ts(63,53): error TS2339: Property '_id' does not exist on type '{ createdBy: { name: string; id: string; email: string; }; controlledBy: { name: string; id: string; email: string; } | null; } & { id: string; workspaceId: string; createdAt: Date; updatedAt: Date; ... 12 more ...; metadataAvatarUrl: string | null; }'.
+src/modules/external-session/externalSession.service.ts(75,24): error TS2339: Property 'toObject' does not exist on type '{ id: string; workspaceId: string; createdAt: Date; updatedAt: Date; provider: string; label: string; status: string; createdById: string; connectedAt: Date | null; lastActiveAt: Date; ... 6 more ...; metadataAvatarUrl: string | null; }'.
+src/modules/external-session/externalSession.service.ts(175,13): error TS2322: Type '"session_reconnected"' is not assignable to type 'AuditAction'.
+src/modules/external-session/externalSession.service.ts(197,13): error TS2820: Type '"session_revoked"' is not assignable to type 'AuditAction'. Did you mean '"session_created"'?
+src/modules/facebook/facebook.service.ts(130,20): error TS2339: Property '_id' does not exist on type '{ id: string; workspaceId: string; createdAt: Date; updatedAt: Date; status: string; lastActiveAt: Date; pageId: string; pageName: string; pageAvatar: string; accessToken: string; userAccessToken: string | null; subscribedFields: JsonValue; }'.
+src/modules/facebook/facebook.service.ts(567,44): error TS2339: Property '_id' does not exist on type '{ id: string; workspaceId: string; createdAt: Date; updatedAt: Date; status: string; lastActiveAt: Date; pageId: string; pageName: string; pageAvatar: string; accessToken: string; userAccessToken: string | null; subscribedFields: JsonValue; }'.
+src/modules/lead/lead-ai.service.ts(343,30): error TS2304: Cannot find name 'mongoose'.
+src/modules/lead/lead-ai.service.ts(353,37): error TS2552: Cannot find name 'ConversationModel'. Did you mean 'conversations'?
+src/modules/lead/lead-ai.service.ts(425,40): error TS2552: Cannot find name 'ConversationModel'. Did you mean 'conversation'?
+src/modules/lead/lead-ai.service.ts(458,28): error TS2552: Cannot find name 'ConversationModel'. Did you mean 'conversationId'?
+src/modules/lead/lead-ai.service.ts(487,41): error TS2552: Cannot find name 'ConversationModel'. Did you mean 'conversations'?
+src/modules/lead/lead-ai.service.ts(507,40): error TS2304: Cannot find name 'MessageModel'.
+src/modules/lead/lead-ai.service.ts(516,44): error TS7006: Parameter 'msg' implicitly has an 'any' type.
+src/modules/lead/lead-ai.service.ts(560,41): error TS2552: Cannot find name 'ConversationModel'. Did you mean 'conversations'?
+src/modules/lead/lead-ai.service.ts(566,40): error TS2304: Cannot find name 'MessageModel'.
+src/modules/workspace/repos/workspace.repo.ts(39,57): error TS2322: Type 'Partial<Omit<{ name: string; id: string; createdAt: Date; updatedAt: Date; isActive: boolean; tags: JsonValue; slug: string; logoUrl: string | null; ownerId: string; plan: string; settings: JsonValue; labels: JsonValue; }, "id" | ... 1 more ... | "updatedAt">>' is not assignable to type '(Without<WorkspaceUpdateInput, WorkspaceUncheckedUpdateInput> & WorkspaceUncheckedUpdateInput) | (Without<...> & WorkspaceUpdateInput)'.
+  Type 'Partial<Omit<{ name: string; id: string; createdAt: Date; updatedAt: Date; isActive: boolean; tags: JsonValue; slug: string; logoUrl: string | null; ownerId: string; plan: string; settings: JsonValue; labels: JsonValue; }, "id" | ... 1 more ... | "updatedAt">>' is not assignable to type 'Without<WorkspaceUncheckedUpdateInput, WorkspaceUpdateInput> & WorkspaceUpdateInput'.
+    Type 'Partial<Omit<{ name: string; id: string; createdAt: Date; updatedAt: Date; isActive: boolean; tags: JsonValue; slug: string; logoUrl: string | null; ownerId: string; plan: string; settings: JsonValue; labels: JsonValue; }, "id" | ... 1 more ... | "updatedAt">>' is not assignable to type 'WorkspaceUpdateInput'.
+      Types of property 'settings' are incompatible.
+        Type 'JsonValue | undefined' is not assignable to type 'JsonNull | InputJsonValue | undefined'.
+          Type 'null' is not assignable to type 'JsonNull | InputJsonValue | undefined'.
+src/modules/workspace/workspace.controller.ts(206,63): error TS2339: Property '_id' does not exist on type '{ message: string; name: string; id: string; visitorId: string; widgetId: string; workspaceId: string; email: string; createdAt: Date; updatedAt: Date; status: string; metadata: JsonValue; }'.
+src/modules/workspace/workspace.routes.ts(25,55): error TS2345: Argument of type 'string | string[]' is not assignable to parameter of type 'string'.
+  Type 'string[]' is not assignable to type 'string'.
+src/modules/workspace/workspace.service.ts(243,29): error TS2339: Property '_id' does not exist on type '{ name: string; id: string; email: string; createdAt: Date; updatedAt: Date; passwordHash: string; role: string; avatarUrl: string | null; isActive: boolean; googleId: string | null; resetPasswordToken: string | null; resetPasswordExpires: Date | null; }'.
+src/modules/workspace/workspace.service.ts(319,28): error TS2339: Property '_id' does not exist on type 'Pick<{ name: string; id: string; email: string; createdAt: Date; updatedAt: Date; passwordHash: string; role: string; avatarUrl: string | null; isActive: boolean; googleId: string | null; resetPasswordToken: string | null; resetPasswordExpires: Date | null; }, "name" | ... 1 more ... | "email">'.
+src/modules/workspace/workspace.service.ts(408,17): error TS2339: Property 'mode' does not exist on type 'JsonValue'.
+src/modules/workspace/workspace.service.ts(408,23): error TS2339: Property 'domains' does not exist on type 'JsonValue'.
+src/modules/workspace/workspace.service.ts(417,39): error TS7006: Parameter 'd' implicitly has an 'any' type.
+src/modules/workspace/workspace.service.ts(441,41): error TS2339: Property 'businessHours' does not exist on type 'string | number | boolean | JsonObject | JsonArray'.
+  Property 'businessHours' does not exist on type 'string'.
+src/modules/workspace/workspace.service.ts(442,41): error TS2339: Property 'timezone' does not exist on type 'string | number | boolean | JsonObject | JsonArray'.
+  Property 'timezone' does not exist on type 'string'.
+src/modules/zalo/zalo.controller.ts(380,38): error TS2339: Property '_id' does not exist on type '{ name: string; id: string; workspaceId: string; phone: string; createdAt: Date; updatedAt: Date; avatar: string; userAgent: string; status: string; lastActiveAt: Date; zaloId: string; imei: string; cookie: JsonValue; }'.

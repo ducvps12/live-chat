@@ -1,6 +1,11 @@
 import React, { useState, useEffect } from 'react';
-import { Spin, Button, Form, Input, Empty, message, Tag, Select, Mentions } from 'antd';
-import { Edit2, Mail, Phone, User, MonitorSmartphone, MapPin, Tag as TagIcon, StickyNote, Star, Target, Facebook, Image, FileText, Link as LinkIcon, ChevronDown, MessageCircle, Copy, Clock, Eye, Sparkles, Hash, Globe, Shield } from 'lucide-react';
+import { Spin, Button, Form, Input, Empty, message, Tag, Select } from 'antd';
+import {
+    Edit2, Mail, Phone, User, Tag as TagIcon,
+    Image, FileText, Link as LinkIcon,
+    ChevronDown, Copy, Clock,
+    BellOff, Pin, UserPlus, Users as UsersIcon, ChevronRight
+} from 'lucide-react';
 import { useGetVisitor, useUpdateVisitor } from '../hooks/useVisitor';
 
 const LEAD_STAGES = [
@@ -11,24 +16,17 @@ const LEAD_STAGES = [
     { key: 'skipped', label: 'Bỏ qua', color: '#5f6368', bg: '#f1f3f4', icon: '⏭️' },
 ];
 
-const SUGGESTED_LABELS = [
-    { name: 'Khách hàng mới', color: '#1a73e8', icon: '🆕' },
-    { name: `Hôm nay (${new Date().toLocaleDateString('vi-VN')})`, color: '#e37400', icon: '📅' },
-    { name: 'Tiếp nhận', color: '#0d652d', icon: '📋' },
-    { name: 'Đã giao', color: '#7c4dff', icon: '📦' },
-];
-
-/* ─── Google-style Section ─── */
+/* ─── Zalo PC-style Accordion Section ─── */
 const Section: React.FC<{
     title: string;
-    icon: React.ReactNode;
+    icon?: React.ReactNode;
     defaultOpen?: boolean;
     count?: number | string;
     children: React.ReactNode;
 }> = ({ title, icon, defaultOpen = true, count, children }) => {
     const [open, setOpen] = useState(defaultOpen);
     return (
-        <div style={{ marginBottom: 2 }}>
+        <div style={{ borderBottom: '1px solid #f0f2f5' }}>
             <button
                 onClick={() => setOpen(!open)}
                 style={{
@@ -36,37 +34,34 @@ const Section: React.FC<{
                     display: 'flex',
                     alignItems: 'center',
                     gap: 10,
-                    padding: '13px 20px',
+                    padding: '12px 16px',
                     background: 'transparent',
                     border: 'none',
                     cursor: 'pointer',
-                    fontSize: 11,
-                    fontWeight: 500,
-                    color: '#5f6368',
-                    letterSpacing: '0.07em',
-                    textTransform: 'uppercase',
+                    fontSize: 13.5,
+                    fontWeight: 650,
+                    color: '#081c36',
                     transition: 'background 0.15s',
-                    borderRadius: 12,
                 }}
-                onMouseEnter={e => (e.currentTarget.style.background = 'rgba(0,0,0,0.03)')}
+                onMouseEnter={e => (e.currentTarget.style.background = '#f8fafc')}
                 onMouseLeave={e => (e.currentTarget.style.background = 'transparent')}
             >
-                <span style={{ display: 'flex', color: '#5f6368' }}>{icon}</span>
+                {icon && <span style={{ display: 'flex', color: '#72808e' }}>{icon}</span>}
                 <span style={{ flex: 1, textAlign: 'left' }}>{title}</span>
                 {count !== undefined && (
                     <span style={{
                         fontSize: 11,
-                        fontWeight: 500,
-                        color: '#1a73e8',
-                        background: '#e8f0fe',
+                        fontWeight: 600,
+                        color: '#0068ff',
+                        background: '#e5efff',
                         padding: '1px 8px',
-                        borderRadius: 100,
+                        borderRadius: 10,
                         lineHeight: '18px',
                     }}>{count}</span>
                 )}
                 <ChevronDown
                     size={16}
-                    color="#9aa0a6"
+                    color="#72808e"
                     style={{
                         transition: 'transform 0.2s ease',
                         transform: open ? 'rotate(0)' : 'rotate(-90deg)',
@@ -75,9 +70,9 @@ const Section: React.FC<{
             </button>
             <div style={{
                 overflow: 'hidden',
-                maxHeight: open ? 800 : 0,
+                maxHeight: open ? 1200 : 0,
                 transition: 'max-height 0.25s ease',
-                padding: open ? '0 20px 12px' : '0 20px 0',
+                padding: open ? '0 16px 14px' : '0 16px 0',
             }}>
                 {children}
             </div>
@@ -85,7 +80,7 @@ const Section: React.FC<{
     );
 };
 
-/* ─── Info Row (Google Contacts style) ─── */
+/* ─── Info Row ─── */
 const InfoRow: React.FC<{
     icon: React.ReactNode;
     iconBg: string;
@@ -95,11 +90,11 @@ const InfoRow: React.FC<{
     isLink?: boolean;
 }> = ({ icon, iconBg, label, value, copyable, isLink }) => (
     <div style={{
-        display: 'flex', alignItems: 'center', gap: 12,
-        padding: '10px 14px',
-        borderRadius: 12,
-        background: '#fff',
-        border: '1px solid #e8eaed',
+        display: 'flex', alignItems: 'center', gap: 10,
+        padding: '8px 12px',
+        borderRadius: 8,
+        background: '#f8fafc',
+        border: '1px solid #edf2f7',
         transition: 'all 0.15s',
         cursor: copyable ? 'pointer' : 'default',
     }}
@@ -110,27 +105,25 @@ const InfoRow: React.FC<{
         }
     }}
     onMouseEnter={e => {
-        (e.currentTarget as HTMLElement).style.background = '#f8f9fa';
-        (e.currentTarget as HTMLElement).style.borderColor = '#dadce0';
+        (e.currentTarget as HTMLElement).style.background = '#f1f5f9';
     }}
     onMouseLeave={e => {
-        (e.currentTarget as HTMLElement).style.background = '#fff';
-        (e.currentTarget as HTMLElement).style.borderColor = '#e8eaed';
+        (e.currentTarget as HTMLElement).style.background = '#f8fafc';
     }}
     >
         <div style={{
-            width: 36, height: 36, borderRadius: 10, background: iconBg,
+            width: 30, height: 30, borderRadius: 6, background: iconBg,
             display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0,
         }}>{icon}</div>
         <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ fontSize: 10, color: '#9aa0a6', fontWeight: 500, letterSpacing: '0.03em', marginBottom: 1 }}>{label}</div>
+            <div style={{ fontSize: 10, color: '#72808e', fontWeight: 500, marginBottom: 1 }}>{label}</div>
             {isLink ? (
-                <a href={value} target="_blank" rel="noreferrer" style={{ fontSize: 13, color: '#1a73e8', fontWeight: 500, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', display: 'block', textDecoration: 'none' }}>{value}</a>
+                <a href={value} target="_blank" rel="noreferrer" style={{ fontSize: 12.5, color: '#0068ff', fontWeight: 500, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', display: 'block', textDecoration: 'none' }}>{value}</a>
             ) : (
-                <div style={{ fontSize: 13, color: '#202124', fontWeight: 500, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{value}</div>
+                <div style={{ fontSize: 12.5, color: '#081c36', fontWeight: 500, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{value}</div>
             )}
         </div>
-        {copyable && <Copy size={14} color="#9aa0a6" style={{ flexShrink: 0 }} />}
+        {copyable && <Copy size={13} color="#94a3b8" style={{ flexShrink: 0 }} />}
     </div>
 );
 
@@ -180,14 +173,6 @@ export const VisitorProfileSidebar: React.FC<VisitorProfileSidebarProps> = ({
     const [showAllMedia, setShowAllMedia] = useState(false);
     const [showAllFiles, setShowAllFiles] = useState(false);
     const [showAllLinks, setShowAllLinks] = useState(false);
-    const [isEditingMemory, setIsEditingMemory] = useState(false);
-    const [memoryDraft, setMemoryDraft] = useState({
-        profileSummary: '',
-        needs: '',
-        objections: '',
-        preferences: '',
-        nextBestAction: '',
-    });
     const [form] = Form.useForm();
 
     useEffect(() => {
@@ -199,28 +184,14 @@ export const VisitorProfileSidebar: React.FC<VisitorProfileSidebarProps> = ({
         }
     }, [visitor, isEditing, form]);
 
-    useEffect(() => {
-        if (visitor && isEditingMemory) {
-            const memory = visitor.attributes?.customerIntelligence || {};
-            setMemoryDraft({
-                profileSummary: String(memory.profileSummary || ''),
-                needs: String(memory.needs || ''),
-                objections: String(memory.objections || ''),
-                preferences: String(memory.preferences || ''),
-                nextBestAction: String(memory.nextBestAction || ''),
-            });
-        }
-    }, [visitor, isEditingMemory]);
-
-    // ── Empty / Loading states (Google style) ──
     if (!visitorId) {
         return (
-            <div style={{ width: '100%', height: '100%', background: '#f8f9fa', display: 'flex', alignItems: 'center', justifyContent: 'center', flexDirection: 'column', gap: 16 }}>
-                <div style={{ width: 64, height: 64, borderRadius: '50%', background: '#e8eaed', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                    <User size={28} color="#9aa0a6" />
+            <div style={{ width: '100%', height: '100%', background: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', flexDirection: 'column', gap: 14 }}>
+                <div style={{ width: 56, height: 56, borderRadius: '50%', background: '#eaedf0', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                    <User size={24} color="#72808e" />
                 </div>
-                <div style={{ fontSize: 14, color: '#5f6368', fontWeight: 500, textAlign: 'center', maxWidth: 200, lineHeight: 1.5 }}>
-                    Chọn cuộc hội thoại để xem hồ sơ
+                <div style={{ fontSize: 13.5, color: '#72808e', fontWeight: 500, textAlign: 'center', maxWidth: 220 }}>
+                    Chọn cuộc hội thoại để xem thông tin
                 </div>
             </div>
         );
@@ -229,92 +200,18 @@ export const VisitorProfileSidebar: React.FC<VisitorProfileSidebarProps> = ({
         return <div style={{ width: '100%', height: '100%', background: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Spin /></div>;
     }
     if (!visitor) {
-        return <div style={{ width: '100%', height: '100%', background: '#f8f9fa', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Empty description="Không tìm thấy hồ sơ" /></div>;
+        return <div style={{ width: '100%', height: '100%', background: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Empty description="Không tìm thấy thông tin" /></div>;
     }
 
     const handleSave = async (values: any) => {
         updateVisitor({ workspaceId, visitorId, data: { name: values.name, email: values.email, phone: values.phone, attributes: { ...visitor.attributes, notes: values.notes } } }, {
-            onSuccess: () => { message.success('Đã cập nhật'); setIsEditing(false); refetch(); },
+            onSuccess: () => { message.success('Đã cập nhật tên gợi nhớ'); setIsEditing(false); refetch(); },
             onError: () => message.error('Lỗi cập nhật'),
         });
     };
 
     const displayName = visitor.name || visitor.email || `Khách ${visitor.visitorId.slice(0, 8)}`;
-    const handleSaveMemory = () => {
-        const compactMemory = Object.fromEntries(
-            Object.entries(memoryDraft).map(([key, value]) => [key, String(value || '').trim().slice(0, 1200)])
-        );
-        updateVisitor({
-            workspaceId,
-            visitorId,
-            data: {
-                attributes: {
-                    ...visitor.attributes,
-                    customerIntelligence: {
-                        ...compactMemory,
-                        updatedAt: new Date().toISOString(),
-                    },
-                },
-            },
-        }, {
-            onSuccess: () => {
-                message.success('Đã lưu AI Memory cho khách');
-                setIsEditingMemory(false);
-                refetch();
-            },
-            onError: () => message.error('Lỗi khi lưu AI Memory'),
-        });
-    };
-
-    const lastPageUrl = visitor.attributes?.lastPageUrl || visitor.attributes?.pageUrl;
-    const notes = visitor.attributes?.notes;
-    const customerIntelligence = visitor.attributes?.customerIntelligence || {};
-    const locationInfo = visitor.attributes?.location;
     const isStarred = conversationMetadata?.isStarred;
-    const chronologicalMessages = [...messages].sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
-    const visitorMessages = chronologicalMessages.filter(m => getMessageSender(m).type === 'visitor');
-    const agentMessages = chronologicalMessages.filter(m => getMessageSender(m).type === 'agent');
-    const latestVisitorMessage = [...visitorMessages].reverse().find(m => m.content?.trim());
-    const latestMessage = [...chronologicalMessages].reverse().find(m => m.content?.trim());
-    const latestMessageAt = latestMessage ? new Date(latestMessage.createdAt).getTime() : 0;
-    const activeSessionStart = latestMessageAt ? latestMessageAt - 24 * 60 * 60 * 1000 : 0;
-    const recentVisitorMessages = visitorMessages
-        .filter(m => !activeSessionStart || new Date(m.createdAt).getTime() >= activeSessionStart)
-        .slice(-12);
-    const buyingIntentPattern = /(^|[\s,.!?;:()])(?:mua|đặt|dat|giá|gia|ship|size|sđt|sdt|số điện thoại|bao nhiêu|chốt)(?=$|[\s,.!?;:()])/i;
-    const aiAnalysis = conversationMetadata?.aiAnalysis;
-    const analysisAt = aiAnalysis?.analyzedAt ? new Date(aiAnalysis.analyzedAt).getTime() : 0;
-    const analysisIsFresh = Boolean(
-        aiAnalysis
-        && analysisAt >= latestMessageAt
-        && Number(aiAnalysis.messageCount || 0) >= chronologicalMessages.length
-    );
-    const analyzedIntent = analysisIsFresh
-        ? `${aiAnalysis?.intent || ''} ${(aiAnalysis?.tags || []).join(' ')}`
-        : '';
-    const hasBuyingIntent = buyingIntentPattern.test(analyzedIntent)
-        || recentVisitorMessages.some(m => buyingIntentPattern.test(m.content || ''));
-    const needsReply = getMessageSender(latestMessage).type === 'visitor';
-    const currentStage = LEAD_STAGES.find(s => s.key === conversationMetadata?.leadStage);
-    const channelLabel = conversationChannel === 'facebook'
-        ? 'Facebook'
-        : conversationChannel === 'zalo'
-            ? 'Zalo'
-            : conversationChannel === 'web'
-                ? 'Website'
-                : conversationChannel || 'Inbox';
-    const insightTitle = hasBuyingIntent ? 'Có tín hiệu mua hàng' : needsReply ? 'Đang chờ phản hồi' : 'Đang theo dõi';
-    const insightTone = hasBuyingIntent ? '#e37400' : needsReply ? '#1a73e8' : '#5f6368';
-    const suggestedAction = hasBuyingIntent
-        ? 'Xác nhận biến thể, số lượng, SĐT và địa chỉ giao hàng.'
-        : needsReply
-            ? 'Trả lời trong phiên này để giữ SLA và tránh mất nhịp hội thoại.'
-            : 'Gắn tag đúng ngữ cảnh hoặc thêm ghi chú nếu cần bàn giao.';
-    const summaryText = analysisIsFresh && aiAnalysis?.summary
-        ? String(aiAnalysis.summary).replace(/\s+/g, ' ').slice(0, 160)
-        : latestVisitorMessage?.content
-        ? latestVisitorMessage.content.replace(/\s+/g, ' ').slice(0, 120)
-        : 'Chưa có nội dung khách gửi trong cuộc hội thoại này.';
 
     // ── Media extraction ──
     const IMG_RE = /\.(jpg|jpeg|png|gif|webp|bmp|svg)/i;
@@ -348,599 +245,492 @@ export const VisitorProfileSidebar: React.FC<VisitorProfileSidebarProps> = ({
         }));
     }).reverse().filter(l => { if (seen.has(l.url)) return false; seen.add(l.url); return true; });
 
-    // ── Google Contacts-style avatar color ──
-    const avatarColors = ['#1a73e8', '#ea4335', '#fbbc04', '#34a853', '#ff6d01', '#46bdc6', '#7c4dff', '#e91e63'];
+    const avatarColors = ['#0068ff', '#0d652d', '#e37400', '#7c4dff', '#e91e63', '#0ea5e9'];
     const avatarColor = avatarColors[displayName.charCodeAt(0) % avatarColors.length];
 
     return (
         <div style={{
             width: '100%', height: '100%', background: '#fff',
             display: 'flex', flexDirection: 'column', overflowY: 'auto', overflowX: 'hidden',
-            fontFamily: "'Google Sans', 'Segoe UI', Roboto, -apple-system, sans-serif",
+            fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif",
         }}>
-            <style>{`
-                .goog-sidebar::-webkit-scrollbar { width: 4px; }
-                .goog-sidebar::-webkit-scrollbar-thumb { background: #dadce0; border-radius: 4px; }
-                .goog-sidebar::-webkit-scrollbar-thumb:hover { background: #bdc1c6; }
-            `}</style>
-
-            {/* ═══════ PROFILE HEADER ═══════ */}
+            {/* ═══════ ZALO PC TITLE HEADER ═══════ */}
             <div style={{
-                padding: '28px 20px 20px',
-                display: 'flex', flexDirection: 'column', alignItems: 'center',
-                textAlign: 'center',
-                borderBottom: '1px solid #e8eaed',
+                height: 56,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                borderBottom: '1px solid #f0f2f5',
                 background: '#fff',
+                fontSize: 16,
+                fontWeight: 700,
+                color: '#081c36',
+                position: 'sticky',
+                top: 0,
+                zIndex: 10,
+                flexShrink: 0,
             }}>
-                {/* Avatar — Google Contacts style */}
-                <div style={{ position: 'relative', marginBottom: 14 }}>
-                    <div style={{
-                        width: 80, height: 80, borderRadius: '50%',
-                        background: avatarColor,
-                        display: 'flex', alignItems: 'center', justifyContent: 'center',
-                        fontSize: 34, fontWeight: 400, color: '#fff',
-                        fontFamily: "'Google Sans', sans-serif",
-                        letterSpacing: '-0.02em',
-                    }}>
-                        {displayName.charAt(0).toUpperCase()}
-                    </div>
-                    {/* Online indicator */}
-                    <div style={{
-                        position: 'absolute', bottom: 2, right: 2,
-                        width: 14, height: 14, borderRadius: '50%',
-                        background: '#34a853', border: '2.5px solid #fff',
-                    }} />
-                </div>
+                Thông tin hội thoại
+            </div>
 
-                {/* Name */}
-                <h2 style={{
-                    margin: 0, fontSize: 22, fontWeight: 400, color: '#202124',
-                    fontFamily: "'Google Sans', sans-serif", lineHeight: 1.3,
-                    letterSpacing: '-0.01em',
-                }}>
-                    {displayName}
-                </h2>
-
-                {/* Status */}
-                <div style={{ fontSize: 12, color: '#5f6368', marginTop: 4, display: 'flex', alignItems: 'center', gap: 4 }}>
-                    <div style={{ width: 6, height: 6, borderRadius: '50%', background: '#34a853' }} />
-                    Online · {new Date(visitor.lastSeenAt).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}
-                </div>
-
-                {/* Action buttons — Apple/Google pill style */}
-                <div style={{ display: 'flex', gap: 8, marginTop: 16 }}>
-                    {!isEditing && (
-                        <button
-                            onClick={() => setIsEditing(true)}
+            {/* ═══════ ZALO PC PROFILE CARD ═══════ */}
+            <div style={{
+                padding: '20px 16px 16px',
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                textAlign: 'center',
+                borderBottom: '1px solid #f0f2f5',
+                background: '#fff',
+                flexShrink: 0,
+            }}>
+                {/* Large Avatar */}
+                <div style={{ position: 'relative', marginBottom: 10 }}>
+                    {visitor.avatar ? (
+                        <img
+                            src={visitor.avatar}
+                            alt=""
                             style={{
-                                height: 36, padding: '0 20px',
-                                borderRadius: 18, border: '1px solid #dadce0',
-                                background: '#fff', color: '#1a73e8',
-                                fontSize: 13, fontWeight: 500,
-                                cursor: 'pointer',
-                                display: 'flex', alignItems: 'center', gap: 6,
-                                transition: 'all 0.15s',
-                                fontFamily: "'Google Sans', sans-serif",
+                                width: 66,
+                                height: 66,
+                                borderRadius: '50%',
+                                objectFit: 'cover',
+                                border: '1.5px solid #edf2f7',
                             }}
-                            onMouseEnter={e => { e.currentTarget.style.background = '#f8f9fa'; e.currentTarget.style.borderColor = '#1a73e8'; }}
-                            onMouseLeave={e => { e.currentTarget.style.background = '#fff'; e.currentTarget.style.borderColor = '#dadce0'; }}
-                        >
-                            <Edit2 size={14} /> Chỉnh sửa
-                        </button>
+                            onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }}
+                        />
+                    ) : (
+                        <div style={{
+                            width: 66,
+                            height: 66,
+                            borderRadius: '50%',
+                            background: avatarColor,
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            fontSize: 26,
+                            fontWeight: 600,
+                            color: '#fff',
+                        }}>
+                            {displayName.charAt(0).toUpperCase()}
+                        </div>
                     )}
+                </div>
+
+                {/* Name + Edit Pencil */}
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6, justifyContent: 'center' }}>
+                    <h3 style={{
+                        margin: 0,
+                        fontSize: 16,
+                        fontWeight: 700,
+                        color: '#081c36',
+                        maxWidth: 220,
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                        whiteSpace: 'nowrap',
+                    }}>
+                        {displayName}
+                    </h3>
                     <button
-                        onClick={() => onUpdateMetadata?.({ isStarred: !isStarred })}
+                        onClick={() => setIsEditing(!isEditing)}
                         style={{
-                            height: 36, padding: '0 20px',
-                            borderRadius: 18,
-                            border: isStarred ? '1px solid #fdd663' : '1px solid #dadce0',
-                            background: isStarred ? '#fef7e0' : '#fff',
-                            color: isStarred ? '#e37400' : '#5f6368',
-                            fontSize: 13, fontWeight: 500,
+                            border: 'none',
+                            background: 'transparent',
                             cursor: 'pointer',
-                            display: 'flex', alignItems: 'center', gap: 6,
-                            transition: 'all 0.15s',
-                            fontFamily: "'Google Sans', sans-serif",
+                            padding: 3,
+                            color: '#72808e',
+                            display: 'flex',
+                            alignItems: 'center',
+                            borderRadius: 4,
                         }}
-                        onMouseEnter={e => { e.currentTarget.style.background = isStarred ? '#feefc3' : '#f8f9fa'; }}
-                        onMouseLeave={e => { e.currentTarget.style.background = isStarred ? '#fef7e0' : '#fff'; }}
+                        title="Chỉnh sửa tên gợi nhớ"
                     >
-                        <Star size={14} fill={isStarred ? '#e37400' : 'none'} /> {isStarred ? 'Quan trọng' : 'Đánh dấu'}
+                        <Edit2 size={14} />
                     </button>
+                </div>
+
+                {/* 3 Circular Action Buttons */}
+                <div style={{
+                    display: 'flex',
+                    justifyContent: 'center',
+                    gap: 18,
+                    marginTop: 18,
+                    width: '100%',
+                }}>
+                    {/* 1. Tắt thông báo */}
+                    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6 }}>
+                        <button
+                            onClick={() => message.info('Đã bật/tắt thông báo cuộc hội thoại')}
+                            style={{
+                                width: 38,
+                                height: 38,
+                                borderRadius: '50%',
+                                background: '#eaedf0',
+                                border: 'none',
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                cursor: 'pointer',
+                                transition: 'all 0.15s',
+                                color: '#081c36',
+                            }}
+                            onMouseEnter={e => { e.currentTarget.style.background = '#dfe3e8'; }}
+                            onMouseLeave={e => { e.currentTarget.style.background = '#eaedf0'; }}
+                            title="Tắt thông báo"
+                        >
+                            <BellOff size={16} />
+                        </button>
+                        <span style={{ fontSize: 11, color: '#475569', fontWeight: 500 }}>Tắt thông báo</span>
+                    </div>
+
+                    {/* 2. Ghim hội thoại */}
+                    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6 }}>
+                        <button
+                            onClick={() => onUpdateMetadata?.({ isStarred: !isStarred })}
+                            style={{
+                                width: 38,
+                                height: 38,
+                                borderRadius: '50%',
+                                background: isStarred ? '#e5efff' : '#eaedf0',
+                                color: isStarred ? '#0068ff' : '#081c36',
+                                border: 'none',
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                cursor: 'pointer',
+                                transition: 'all 0.15s',
+                            }}
+                            onMouseEnter={e => { e.currentTarget.style.background = isStarred ? '#d6e8ff' : '#dfe3e8'; }}
+                            onMouseLeave={e => { e.currentTarget.style.background = isStarred ? '#e5efff' : '#eaedf0'; }}
+                            title="Ghim hội thoại"
+                        >
+                            <Pin size={16} />
+                        </button>
+                        <span style={{ fontSize: 11, color: isStarred ? '#0068ff' : '#475569', fontWeight: isStarred ? 600 : 500 }}>
+                            {isStarred ? 'Đã ghim' : 'Ghim hội thoại'}
+                        </span>
+                    </div>
+
+                    {/* 3. Tạo nhóm trò chuyện */}
+                    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6 }}>
+                        <button
+                            onClick={() => message.info('Tính năng tạo nhóm trò chuyện đang khả dụng')}
+                            style={{
+                                width: 38,
+                                height: 38,
+                                borderRadius: '50%',
+                                background: '#eaedf0',
+                                border: 'none',
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                cursor: 'pointer',
+                                transition: 'all 0.15s',
+                                color: '#081c36',
+                            }}
+                            onMouseEnter={e => { e.currentTarget.style.background = '#dfe3e8'; }}
+                            onMouseLeave={e => { e.currentTarget.style.background = '#eaedf0'; }}
+                            title="Tạo nhóm trò chuyện"
+                        >
+                            <UserPlus size={16} />
+                        </button>
+                        <span style={{ fontSize: 11, color: '#475569', fontWeight: 500 }}>Tạo nhóm</span>
+                    </div>
                 </div>
             </div>
 
-            {/* ═══════ BODY ═══════ */}
-            <div style={{ flex: 1, paddingTop: 4, paddingBottom: 24 }}>
+            {/* ═══════ QUICK MENU ROWS ═══════ */}
+            <div style={{ borderBottom: '1px solid #f0f2f5', padding: '4px 0' }}>
+                <div style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 10,
+                    padding: '10px 16px',
+                    cursor: 'pointer',
+                    transition: 'background 0.15s',
+                    color: '#081c36',
+                    fontSize: 13,
+                    fontWeight: 500,
+                }}
+                onMouseEnter={e => (e.currentTarget.style.background = '#f8fafc')}
+                onMouseLeave={e => (e.currentTarget.style.background = 'transparent')}
+                onClick={() => message.info('Danh sách nhắc hẹn của hội thoại')}
+                >
+                    <Clock size={16} color="#72808e" />
+                    <span style={{ flex: 1 }}>Danh sách nhắc hẹn</span>
+                    <ChevronRight size={15} color="#94a3b8" />
+                </div>
+                <div style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 10,
+                    padding: '10px 16px',
+                    cursor: 'pointer',
+                    transition: 'background 0.15s',
+                    color: '#081c36',
+                    fontSize: 13,
+                    fontWeight: 500,
+                }}
+                onMouseEnter={e => (e.currentTarget.style.background = '#f8fafc')}
+                onMouseLeave={e => (e.currentTarget.style.background = 'transparent')}
+                >
+                    <UsersIcon size={16} color="#72808e" />
+                    <span style={{ flex: 1 }}>1 nhóm chung</span>
+                    <ChevronRight size={15} color="#94a3b8" />
+                </div>
+            </div>
 
+            {/* ═══════ BODY ACCORDIONS ═══════ */}
+            <div style={{ flex: 1, paddingBottom: 24 }}>
                 {isEditing ? (
-                    <div style={{ padding: '16px 20px' }}>
+                    <div style={{ padding: '16px 16px' }}>
                         <Form form={form} layout="vertical" onFinish={handleSave}>
-                            <Form.Item name="name" label={<span style={{ fontSize: 12, fontWeight: 500, color: '#5f6368' }}>Tên</span>} style={{ marginBottom: 14 }}>
-                                <Input placeholder="Họ tên" prefix={<User size={14} color="#9aa0a6" />} style={{ borderRadius: 8, height: 40 }} />
+                            <Form.Item name="name" label={<span style={{ fontSize: 12, fontWeight: 600, color: '#081c36' }}>Tên gợi nhớ</span>} style={{ marginBottom: 12 }}>
+                                <Input placeholder="Họ tên" prefix={<User size={14} color="#72808e" />} style={{ borderRadius: 6, height: 38 }} />
                             </Form.Item>
-                            <Form.Item name="email" label={<span style={{ fontSize: 12, fontWeight: 500, color: '#5f6368' }}>Email</span>} style={{ marginBottom: 14 }}>
-                                <Input placeholder="Email" prefix={<Mail size={14} color="#9aa0a6" />} style={{ borderRadius: 8, height: 40 }} />
+                            <Form.Item name="email" label={<span style={{ fontSize: 12, fontWeight: 600, color: '#081c36' }}>Email</span>} style={{ marginBottom: 12 }}>
+                                <Input placeholder="Email" prefix={<Mail size={14} color="#72808e" />} style={{ borderRadius: 6, height: 38 }} />
                             </Form.Item>
-                            <Form.Item name="phone" label={<span style={{ fontSize: 12, fontWeight: 500, color: '#5f6368' }}>SĐT</span>} style={{ marginBottom: 14 }}>
-                                <Input placeholder="Số điện thoại" prefix={<Phone size={14} color="#9aa0a6" />} style={{ borderRadius: 8, height: 40 }} />
+                            <Form.Item name="phone" label={<span style={{ fontSize: 12, fontWeight: 600, color: '#081c36' }}>Số điện thoại</span>} style={{ marginBottom: 12 }}>
+                                <Input placeholder="Số điện thoại" prefix={<Phone size={14} color="#72808e" />} style={{ borderRadius: 6, height: 38 }} />
                             </Form.Item>
-                            <Form.Item name="notes" label={<span style={{ fontSize: 12, fontWeight: 500, color: '#5f6368' }}>Ghi chú</span>} style={{ marginBottom: 16 }}>
-                                <Input.TextArea placeholder="Ghi chú..." rows={3} style={{ borderRadius: 8 }} />
+                            <Form.Item name="notes" label={<span style={{ fontSize: 12, fontWeight: 600, color: '#081c36' }}>Ghi chú</span>} style={{ marginBottom: 14 }}>
+                                <Input.TextArea placeholder="Ghi chú khách hàng..." rows={3} style={{ borderRadius: 6 }} />
                             </Form.Item>
                             <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
-                                <Button onClick={() => setIsEditing(false)} style={{ borderRadius: 20, height: 36, fontWeight: 500 }}>Hủy</Button>
-                                <Button type="primary" htmlType="submit" loading={isUpdating} style={{ borderRadius: 20, height: 36, fontWeight: 500, background: '#1a73e8' }}>Lưu thay đổi</Button>
+                                <Button onClick={() => setIsEditing(false)} style={{ borderRadius: 6, height: 32, fontSize: 12 }}>Hủy</Button>
+                                <Button type="primary" htmlType="submit" loading={isUpdating} style={{ borderRadius: 6, height: 32, fontSize: 12, background: '#0068ff' }}>Lưu thay đổi</Button>
                             </div>
                         </Form>
                     </div>
                 ) : (
                     <>
-                        <div style={{ padding: '14px 16px 10px' }}>
-                            <div style={{
-                                border: '1px solid #dbe7ff',
-                                borderRadius: 16,
-                                background: 'linear-gradient(180deg, #f8fbff 0%, #ffffff 100%)',
-                                padding: 14,
-                                boxShadow: '0 10px 24px rgba(26,115,232,0.08)',
-                            }}>
-                                <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 10 }}>
-                                    <div style={{ minWidth: 0 }}>
-                                        <div style={{ display: 'flex', alignItems: 'center', gap: 7, color: insightTone, fontSize: 12, fontWeight: 700 }}>
-                                            <Sparkles size={14} />
-                                            {insightTitle}
-                                        </div>
-                                        <div style={{ marginTop: 8, color: '#202124', fontSize: 13, fontWeight: 600, lineHeight: 1.45 }}>
-                                            {summaryText}{latestVisitorMessage?.content && latestVisitorMessage.content.length > 120 ? '...' : ''}
-                                        </div>
-                                    </div>
-                                    <span style={{
-                                        flexShrink: 0,
-                                        border: '1px solid #d8e2f3',
-                                        borderRadius: 999,
-                                        padding: '4px 8px',
-                                        color: '#475569',
-                                        background: '#fff',
-                                        fontSize: 11,
-                                        fontWeight: 700,
-                                    }}>{channelLabel}</span>
-                                </div>
-
-                                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 8, marginTop: 12 }}>
-                                    {[
-                                        { label: 'Tin khách', value: visitorMessages.length },
-                                        { label: 'Agent', value: agentMessages.length },
-                                        { label: 'Stage', value: currentStage?.label || 'Intake' },
-                                    ].map(item => (
-                                        <div key={item.label} style={{ border: '1px solid #eef2f7', borderRadius: 12, background: '#fff', padding: '9px 8px' }}>
-                                            <div style={{ color: '#9aa0a6', fontSize: 10, fontWeight: 700, textTransform: 'uppercase' }}>{item.label}</div>
-                                            <div style={{ marginTop: 3, color: '#202124', fontSize: 13, fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{item.value}</div>
-                                        </div>
-                                    ))}
-                                </div>
-
-                                <div style={{
-                                    marginTop: 12,
-                                    borderRadius: 12,
-                                    background: hasBuyingIntent ? '#fff7ed' : '#f8f9fa',
-                                    border: hasBuyingIntent ? '1px solid #fed7aa' : '1px solid #eef2f7',
-                                    padding: '10px 12px',
-                                    color: hasBuyingIntent ? '#9a3412' : '#475569',
-                                    fontSize: 12,
-                                    lineHeight: 1.5,
-                                    fontWeight: 600,
-                                }}>
-                                    {suggestedAction}
-                                </div>
-                            </div>
-                        </div>
-                        {/* ── Contact Info ── */}
-                        <Section title="Thông tin liên hệ" icon={<User size={15} />}>
-                            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                                {visitor.name && <InfoRow icon={<User size={16} color="#1a73e8" />} iconBg="#e8f0fe" label="Tên" value={visitor.name} />}
-                                {visitor.email && <InfoRow icon={<Mail size={16} color="#ea4335" />} iconBg="#fce8e6" label="Email" value={visitor.email} copyable />}
-                                {visitor.phone && <InfoRow icon={<Phone size={16} color="#34a853" />} iconBg="#e6f4ea" label="Số điện thoại" value={visitor.phone} copyable />}
-                                {!visitor.name && !visitor.email && !visitor.phone && (
-                                    <div style={{ padding: '20px 16px', textAlign: 'center', background: '#f8f9fa', borderRadius: 12 }}>
-                                        <div style={{ fontSize: 13, color: '#5f6368', marginBottom: 10 }}>Chưa có thông tin liên hệ</div>
-                                        <button onClick={() => setIsEditing(true)} style={{
-                                            padding: '8px 20px', borderRadius: 20, border: '1px solid #dadce0',
-                                            background: '#fff', color: '#1a73e8', fontSize: 13, fontWeight: 500,
-                                            cursor: 'pointer', fontFamily: "'Google Sans', sans-serif",
-                                        }}>+ Thêm thông tin</button>
-                                    </div>
-                                )}
-                            </div>
-                        </Section>
-
-                        {/* ── Tags ── */}
-                        <Section title="Tags hội thoại" icon={<TagIcon size={15} />} count={conversationTags.length || undefined}>
-                            {conversationTags.length > 0 && (
-                                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 10 }}>
-                                    {conversationTags.map(t => {
-                                        const lb = workspaceLabels.find(l => l.name === t);
-                                        return (
-                                            <Tag key={t} closable onClose={() => onRemoveTag?.(t)} style={{
-                                                borderRadius: 16, margin: 0, fontSize: 12, fontWeight: 500,
-                                                padding: '2px 12px', border: 'none',
-                                                background: lb ? lb.color + '18' : '#e8f0fe',
-                                                color: lb ? lb.color : '#1a73e8',
-                                                height: 28, display: 'inline-flex', alignItems: 'center',
-                                            }}>
-                                                {lb && <span style={{ width: 6, height: 6, borderRadius: '50%', background: lb.color, marginRight: 6, display: 'inline-block' }} />}
-                                                {t}
-                                            </Tag>
-                                        );
-                                    })}
-                                </div>
-                            )}
-                            <Select
-                                size="small"
-                                mode="tags"
-                                placeholder="+ Thêm tag..."
-                                style={{ width: '100%' }}
-                                value={[]}
-                                onChange={(vals: string[]) => {
-                                    const newTag = vals[vals.length - 1];
-                                    if (newTag && !conversationTags.includes(newTag)) onAddTag?.(newTag.trim());
-                                }}
-                                options={workspaceTags.filter(t => !conversationTags.includes(t)).map(t => ({ label: t, value: t }))}
-                                tokenSeparators={[',']}
-                            />
-                        </Section>
-
-                        {/* ── Zalo/Facebook Source ── */}
-                        {(conversationChannel === 'facebook' || conversationChannel === 'zalo') && conversationMetadata?.pageName && (
-                            <Section
-                                title={conversationChannel === 'facebook' ? 'Trang Facebook' : 'Tài khoản Zalo'}
-                                icon={conversationChannel === 'facebook' ? <Facebook size={15} /> : <MessageCircle size={15} />}
-                            >
-                                <div style={{
-                                    display: 'flex', alignItems: 'center', gap: 12,
-                                    padding: '12px 14px', borderRadius: 12,
-                                    background: '#f8f9fa', border: '1px solid #e8eaed',
-                                }}>
-                                    <div style={{
-                                        width: 40, height: 40, borderRadius: 10,
-                                        background: conversationChannel === 'facebook' ? '#1877F2' : '#0068ff',
-                                        display: 'flex', alignItems: 'center', justifyContent: 'center',
-                                        color: '#fff', fontWeight: 500, fontSize: 16, flexShrink: 0,
-                                    }}>
-                                        {conversationMetadata.pageName?.charAt(0) || 'Z'}
-                                    </div>
-                                    <div style={{ flex: 1, minWidth: 0 }}>
-                                        <div style={{ fontWeight: 500, fontSize: 13, color: '#202124', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                                            {conversationMetadata.pageName}
-                                        </div>
-                                        <div style={{ fontSize: 11, color: '#9aa0a6', marginTop: 2 }}>
-                                            {conversationChannel === 'facebook' ? 'Fanpage' : 'Tài khoản Zalo'}
-                                        </div>
-                                    </div>
-                                </div>
-                            </Section>
-                        )}
-
-                        {/* ── Lead Stage (Material Design chips) ── */}
-                        <Section title="Giai đoạn khách hàng" icon={<Target size={15} />}>
-                            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-                                {LEAD_STAGES.map(s => {
-                                    const active = conversationMetadata?.leadStage === s.key;
-                                    return (
-                                        <button key={s.key}
-                                            onClick={() => onUpdateMetadata?.({ leadStage: active ? '' : s.key })}
-                                            style={{
-                                                height: 32, padding: '0 14px',
-                                                borderRadius: 16,
-                                                border: active ? `1.5px solid ${s.color}` : '1px solid #dadce0',
-                                                background: active ? s.bg : '#fff',
-                                                color: active ? s.color : '#3c4043',
-                                                fontWeight: active ? 600 : 400,
-                                                fontSize: 12,
-                                                cursor: 'pointer',
-                                                display: 'flex', alignItems: 'center', gap: 5,
-                                                transition: 'all 0.15s',
-                                                fontFamily: "'Google Sans', sans-serif",
-                                            }}
-                                            onMouseEnter={e => { if (!active) e.currentTarget.style.background = '#f8f9fa'; }}
-                                            onMouseLeave={e => { if (!active) e.currentTarget.style.background = '#fff'; }}
-                                        >
-                                            <span style={{ fontSize: 14 }}>{s.icon}</span> {s.label}
-                                        </button>
-                                    );
-                                })}
-                            </div>
-                            {/* Quick "Tiềm năng" CTA */}
-                            <button
-                                onClick={() => onUpdateMetadata?.({ leadStage: conversationMetadata?.leadStage === 'potential' ? '' : 'potential' })}
-                                style={{
-                                    width: '100%', marginTop: 10, height: 40,
-                                    borderRadius: 20,
-                                    border: conversationMetadata?.leadStage === 'potential' ? '1.5px solid #e37400' : '1px solid #fdd663',
-                                    background: conversationMetadata?.leadStage === 'potential' ? '#fef7e0' : '#fff',
-                                    color: '#e37400', fontWeight: 500, fontSize: 13,
-                                    cursor: 'pointer',
-                                    display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
-                                    transition: 'all 0.15s',
-                                    fontFamily: "'Google Sans', sans-serif",
-                                }}
-                                onMouseEnter={e => (e.currentTarget.style.background = '#fef7e0')}
-                                onMouseLeave={e => (e.currentTarget.style.background = conversationMetadata?.leadStage === 'potential' ? '#fef7e0' : '#fff')}
-                            >
-                                <Sparkles size={15} />
-                                {conversationMetadata?.leadStage === 'potential' ? '✓ Khách tiềm năng' : 'Đánh dấu khách tiềm năng'}
-                            </button>
-                        </Section>
-
-                        {/* ── Suggested Labels ── */}
-                        <Section title="Nhãn gợi ý" icon={<Shield size={15} />} defaultOpen={false}>
-                            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-                                {SUGGESTED_LABELS.map(sl => {
-                                    const isApplied = conversationTags.includes(sl.name);
-                                    return (
-                                        <button key={sl.name}
-                                            onClick={() => isApplied ? onRemoveTag?.(sl.name) : onAddTag?.(sl.name)}
-                                            style={{
-                                                height: 30, padding: '0 12px', borderRadius: 15,
-                                                border: `1px solid ${isApplied ? sl.color : '#dadce0'}`,
-                                                background: isApplied ? sl.color + '12' : '#fff',
-                                                color: isApplied ? sl.color : '#5f6368',
-                                                fontSize: 11, fontWeight: 500, cursor: 'pointer',
-                                                display: 'flex', alignItems: 'center', gap: 5,
-                                                transition: 'all 0.15s',
-                                            }}
-                                        >
-                                            {sl.icon} {isApplied ? '✓ ' : ''}{sl.name}
-                                        </button>
-                                    );
-                                })}
-                            </div>
-                        </Section>
-
-                        {/* ── Visitor Notes ── */}
-                        <Section title="AI Memory" icon={<Sparkles size={15} />} defaultOpen>
-                            <div style={{
-                                border: '1px solid #dbeafe',
-                                borderRadius: 14,
-                                background: 'linear-gradient(180deg, #eff6ff 0%, #ffffff 100%)',
-                                padding: 12,
-                            }}>
-                                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 10 }}>
-                                    <div>
-                                        <div style={{ fontSize: 13, fontWeight: 800, color: '#1e3a8a' }}>Hồ sơ ngữ cảnh riêng của khách</div>
-                                        <div style={{ fontSize: 11, color: '#64748b', marginTop: 2 }}>Lưu nhu cầu, rào cản, sở thích để AI/agent nói chuyện đúng người hơn.</div>
-                                    </div>
-                                    <Button size="small" type={isEditingMemory ? 'default' : 'primary'} onClick={() => setIsEditingMemory(!isEditingMemory)}>
-                                        {isEditingMemory ? 'Đóng' : 'Sửa'}
-                                    </Button>
-                                </div>
-
-                                {isEditingMemory ? (
-                                    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                                        <Button
-                                            size="small"
-                                            type="dashed"
-                                            icon={<Sparkles size={14} />}
-                                            onClick={() => setMemoryDraft(prev => ({
-                                                ...prev,
-                                                profileSummary: prev.profileSummary || summaryText,
-                                                needs: prev.needs || String(aiAnalysis?.intent || conversationMetadata?.customerGoal || ''),
-                                                preferences: prev.preferences || (conversationChannel ? `Kênh thường dùng: ${channelLabel}` : ''),
-                                                nextBestAction: prev.nextBestAction || suggestedAction,
-                                            }))}
-                                        >
-                                            Gợi ý từ hội thoại hiện tại
-                                        </Button>
-                                        {[
-                                            ['profileSummary', 'Tóm tắt khách', 'VD: Chủ shop thời trang, hay hỏi nhanh qua Zalo, ưu tiên chốt trong ngày'],
-                                            ['needs', 'Nhu cầu / mục tiêu', 'Khách đang muốn mua gì, giải quyết vấn đề gì?'],
-                                            ['objections', 'Rào cản / băn khoăn', 'Giá, ship, bảo hành, niềm tin, thời gian...'],
-                                            ['preferences', 'Sở thích giao tiếp', 'Thích ngắn gọn, thích báo giá rõ, hay cần ảnh/video...'],
-                                            ['nextBestAction', 'Hành động kế tiếp', 'VD: Gửi bảng giá + xin SĐT giao hàng'],
-                                        ].map(([key, label, placeholder]) => (
-                                            <label key={key} style={{ display: 'block' }}>
-                                                <div style={{ fontSize: 11, fontWeight: 800, color: '#475569', marginBottom: 4 }}>{label}</div>
-                                                <Input.TextArea
-                                                    rows={2}
-                                                    value={(memoryDraft as any)[key]}
-                                                    placeholder={placeholder}
-                                                    onChange={event => setMemoryDraft(prev => ({ ...prev, [key]: event.target.value }))}
-                                                    style={{ borderRadius: 10, fontSize: 12 }}
-                                                />
-                                            </label>
-                                        ))}
-                                        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 2 }}>
-                                            <Button size="small" onClick={() => setIsEditingMemory(false)}>Hủy</Button>
-                                            <Button size="small" type="primary" loading={isUpdating} onClick={handleSaveMemory}>Lưu memory</Button>
-                                        </div>
-                                    </div>
-                                ) : (
-                                    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                                        {[
-                                            ['Tóm tắt', customerIntelligence.profileSummary],
-                                            ['Nhu cầu', customerIntelligence.needs],
-                                            ['Rào cản', customerIntelligence.objections],
-                                            ['Sở thích', customerIntelligence.preferences],
-                                            ['Kế tiếp', customerIntelligence.nextBestAction],
-                                        ].map(([label, value]) => (
-                                            <div key={label} style={{ display: 'grid', gridTemplateColumns: '74px 1fr', gap: 8, fontSize: 12, lineHeight: 1.45 }}>
-                                                <span style={{ color: '#64748b', fontWeight: 800 }}>{label}</span>
-                                                <span style={{ color: value ? '#0f172a' : '#94a3b8', whiteSpace: 'pre-wrap' }}>{value || 'Chưa ghi nhận'}</span>
-                                            </div>
-                                        ))}
-                                        {customerIntelligence.updatedAt && (
-                                            <div style={{ color: '#94a3b8', fontSize: 11, marginTop: 2 }}>
-                                                Cập nhật: {new Date(customerIntelligence.updatedAt).toLocaleString('vi-VN')}
-                                            </div>
-                                        )}
-                                    </div>
-                                )}
-                            </div>
-                        </Section>
-
-                        {notes && (
-                            <Section title="Ghi chú visitor" icon={<StickyNote size={15} />} defaultOpen={false}>
-                                <div style={{
-                                    padding: '12px 14px', borderRadius: 12,
-                                    background: '#fef7e0', border: '1px solid #fdd663',
-                                    fontSize: 13, color: '#3c4043', lineHeight: 1.6, whiteSpace: 'pre-wrap',
-                                }}>{notes}</div>
-                            </Section>
-                        )}
-
-                        {/* ── Media ── */}
-                        <Section title="Ảnh / Video" icon={<Image size={15} />} count={mediaItems.length || undefined} defaultOpen={false}>
+                        {/* ── 1. Ảnh/Video (4 columns x 2 rows grid) ── */}
+                        <Section title="Ảnh/Video" defaultOpen={true} count={mediaItems.length || undefined}>
                             {mediaItems.length === 0 ? (
-                                <div style={{ fontSize: 13, color: '#9aa0a6', textAlign: 'center', padding: '12px 0' }}>Chưa có ảnh/video</div>
+                                <div style={{ fontSize: 12.5, color: '#72808e', textAlign: 'center', padding: '10px 0' }}>
+                                    Chưa có Ảnh/Video được chia sẻ
+                                </div>
                             ) : (
                                 <>
-                                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 4 }}>
-                                        {(showAllMedia ? mediaItems : mediaItems.slice(0, 9)).map((item, i) => (
-                                            <div key={i} style={{
-                                                aspectRatio: '1', borderRadius: 8, overflow: 'hidden',
-                                                cursor: 'pointer', position: 'relative', background: '#f1f3f4',
-                                            }} onClick={() => window.open(item.url, '_blank')}>
-                                                <img src={item.url} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-                                                    onError={e => { (e.target as HTMLImageElement).style.display = 'none'; }} />
+                                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 4 }}>
+                                        {(showAllMedia ? mediaItems : mediaItems.slice(0, 8)).map((item, i) => (
+                                            <div
+                                                key={i}
+                                                style={{
+                                                    aspectRatio: '1',
+                                                    borderRadius: 4,
+                                                    overflow: 'hidden',
+                                                    cursor: 'pointer',
+                                                    background: '#eaedf0',
+                                                    border: '1px solid rgba(0,0,0,0.05)',
+                                                }}
+                                                onClick={() => window.open(item.url, '_blank')}
+                                            >
+                                                <img
+                                                    src={item.url}
+                                                    alt=""
+                                                    style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                                                    onError={e => { (e.target as HTMLImageElement).style.display = 'none'; }}
+                                                />
                                             </div>
                                         ))}
                                     </div>
-                                    {mediaItems.length > 9 && !showAllMedia && (
-                                        <button onClick={() => setShowAllMedia(true)} style={{
-                                            width: '100%', marginTop: 8, padding: '8px', borderRadius: 20,
-                                            border: '1px solid #dadce0', background: '#fff', color: '#1a73e8',
-                                            fontSize: 12, fontWeight: 500, cursor: 'pointer',
-                                        }}>Xem tất cả {mediaItems.length} ảnh</button>
-                                    )}
+                                    <button
+                                        onClick={() => setShowAllMedia(!showAllMedia)}
+                                        style={{
+                                            width: '100%',
+                                            marginTop: 8,
+                                            padding: '7px 0',
+                                            borderRadius: 6,
+                                            border: 'none',
+                                            background: '#eaedf0',
+                                            color: '#081c36',
+                                            fontSize: 12,
+                                            fontWeight: 600,
+                                            cursor: 'pointer',
+                                            transition: 'background 0.15s',
+                                        }}
+                                        onMouseEnter={e => (e.currentTarget.style.background = '#dfe3e8')}
+                                        onMouseLeave={e => (e.currentTarget.style.background = '#eaedf0')}
+                                    >
+                                        {showAllMedia ? 'Thu gọn' : 'Xem tất cả'}
+                                    </button>
                                 </>
                             )}
                         </Section>
 
-                        {/* ── Files ── */}
-                        <Section title="File" icon={<FileText size={15} />} count={fileItems.length || undefined} defaultOpen={false}>
+                        {/* ── 2. File ── */}
+                        <Section title="File" defaultOpen={true} count={fileItems.length || undefined}>
                             {fileItems.length === 0 ? (
-                                <div style={{ fontSize: 13, color: '#9aa0a6', textAlign: 'center', padding: '12px 0' }}>Chưa có file</div>
+                                <div style={{ fontSize: 12.5, color: '#72808e', textAlign: 'center', padding: '8px 0' }}>
+                                    Chưa có File được chia sẻ trong hội thoại này
+                                </div>
                             ) : (
                                 <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                                    {(showAllFiles ? fileItems : fileItems.slice(0, 3)).map((f, i) => (
+                                    {(showAllFiles ? fileItems : fileItems.slice(0, 4)).map((f, i) => (
                                         <a key={i} href={f.url} target="_blank" rel="noreferrer" style={{
                                             display: 'flex', alignItems: 'center', gap: 10,
-                                            padding: '10px 14px', borderRadius: 12, textDecoration: 'none',
-                                            background: '#fff', border: '1px solid #e8eaed', transition: 'all 0.15s',
-                                        }}
-                                        onMouseEnter={e => (e.currentTarget.style.background = '#f8f9fa')}
-                                        onMouseLeave={e => (e.currentTarget.style.background = '#fff')}
-                                        >
-                                            <div style={{ width: 36, height: 36, borderRadius: 8, background: '#e8f0fe', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                                                <FileText size={16} color="#1a73e8" />
-                                            </div>
+                                            padding: '8px 10px', borderRadius: 6, textDecoration: 'none',
+                                            background: '#f8fafc', border: '1px solid #eaedf0',
+                                        }}>
+                                            <FileText size={16} color="#0068ff" />
                                             <div style={{ flex: 1, minWidth: 0 }}>
-                                                <div style={{ fontSize: 13, color: '#202124', fontWeight: 500, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{f.name}</div>
-                                                <div style={{ fontSize: 11, color: '#9aa0a6', marginTop: 1 }}>{f.date}</div>
+                                                <div style={{ fontSize: 12, color: '#081c36', fontWeight: 500, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{f.name}</div>
+                                                <div style={{ fontSize: 10.5, color: '#72808e' }}>{f.date}</div>
                                             </div>
                                         </a>
                                     ))}
-                                    {fileItems.length > 3 && !showAllFiles && (
-                                        <button onClick={() => setShowAllFiles(true)} style={{
-                                            width: '100%', padding: '8px', borderRadius: 20,
-                                            border: '1px solid #dadce0', background: '#fff', color: '#1a73e8',
-                                            fontSize: 12, fontWeight: 500, cursor: 'pointer',
-                                        }}>Xem tất cả {fileItems.length} file</button>
+                                    {fileItems.length > 4 && (
+                                        <button
+                                            onClick={() => setShowAllFiles(!showAllFiles)}
+                                            style={{
+                                                width: '100%', padding: '6px 0', borderRadius: 6,
+                                                border: 'none', background: '#eaedf0', color: '#081c36',
+                                                fontSize: 12, fontWeight: 600, cursor: 'pointer'
+                                            }}
+                                        >
+                                            {showAllFiles ? 'Thu gọn' : 'Xem tất cả'}
+                                        </button>
                                     )}
                                 </div>
                             )}
                         </Section>
 
-                        {/* ── Links ── */}
-                        <Section title="Link" icon={<LinkIcon size={15} />} count={linkItems.length || undefined} defaultOpen={false}>
+                        {/* ── 3. Link ── */}
+                        <Section title="Link" defaultOpen={true} count={linkItems.length || undefined}>
                             {linkItems.length === 0 ? (
-                                <div style={{ fontSize: 13, color: '#9aa0a6', textAlign: 'center', padding: '12px 0' }}>Chưa có link</div>
+                                <div style={{ fontSize: 12.5, color: '#72808e', textAlign: 'center', padding: '8px 0' }}>
+                                    Chưa có Link được chia sẻ trong hội thoại này
+                                </div>
                             ) : (
                                 <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                                    {(showAllLinks ? linkItems : linkItems.slice(0, 3)).map((l, i) => (
+                                    {(showAllLinks ? linkItems : linkItems.slice(0, 4)).map((l, i) => (
                                         <a key={i} href={l.url} target="_blank" rel="noreferrer" style={{
                                             display: 'flex', alignItems: 'center', gap: 10,
-                                            padding: '10px 14px', borderRadius: 12, textDecoration: 'none',
-                                            background: '#fff', border: '1px solid #e8eaed', transition: 'all 0.15s',
-                                        }}
-                                        onMouseEnter={e => (e.currentTarget.style.background = '#f8f9fa')}
-                                        onMouseLeave={e => (e.currentTarget.style.background = '#fff')}
-                                        >
-                                            <div style={{ width: 36, height: 36, borderRadius: 8, background: '#f3e8fd', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                                                <Globe size={16} color="#7c4dff" />
+                                            padding: '8px 10px', borderRadius: 6, textDecoration: 'none',
+                                            background: '#f8fafc', border: '1px solid #eaedf0',
+                                        }}>
+                                            <div style={{ width: 26, height: 26, borderRadius: 6, background: '#eaedf0', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                                                <LinkIcon size={13} color="#72808e" />
                                             </div>
                                             <div style={{ flex: 1, minWidth: 0 }}>
-                                                <div style={{ fontSize: 12, color: '#1a73e8', fontWeight: 500, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{l.domain}</div>
-                                                <div style={{ fontSize: 11, color: '#9aa0a6', marginTop: 1 }}>{l.sender} · {l.date}</div>
+                                                <div style={{ fontSize: 12, color: '#0068ff', fontWeight: 500, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{l.url}</div>
+                                                <div style={{ fontSize: 10.5, color: '#72808e', display: 'flex', justifyContent: 'space-between' }}>
+                                                    <span>{l.domain}</span>
+                                                    <span>{l.date}</span>
+                                                </div>
                                             </div>
                                         </a>
                                     ))}
-                                    {linkItems.length > 3 && !showAllLinks && (
-                                        <button onClick={() => setShowAllLinks(true)} style={{
-                                            width: '100%', padding: '8px', borderRadius: 20,
-                                            border: '1px solid #dadce0', background: '#fff', color: '#1a73e8',
-                                            fontSize: 12, fontWeight: 500, cursor: 'pointer',
-                                        }}>Xem tất cả {linkItems.length} link</button>
+                                    {linkItems.length > 4 && (
+                                        <button
+                                            onClick={() => setShowAllLinks(!showAllLinks)}
+                                            style={{
+                                                width: '100%', padding: '6px 0', borderRadius: 6,
+                                                border: 'none', background: '#eaedf0', color: '#081c36',
+                                                fontSize: 12, fontWeight: 600, cursor: 'pointer'
+                                            }}
+                                        >
+                                            {showAllLinks ? 'Thu gọn' : 'Xem tất cả'}
+                                        </button>
                                     )}
                                 </div>
                             )}
                         </Section>
 
-                        {/* ── Internal Notes ── */}
-                        <Section title="Ghi chú nội bộ" icon={<StickyNote size={15} />}>
-                            <div style={{
-                                background: '#fff', border: '1px solid #e8eaed',
-                                borderRadius: 12, padding: 12,
-                            }}>
-                                <Mentions
-                                    rows={2}
-                                    placeholder="Viết ghi chú (@ để tag)..."
-                                    value={noteText}
-                                    onChange={setNoteText}
-                                    style={{ border: 'none', background: '#fff', boxShadow: 'none', fontSize: 13, width: '100%' }}
-                                    onPressEnter={e => {
-                                        if (!e.shiftKey) {
-                                            e.preventDefault();
-                                            if (noteText.trim()) {
-                                                const ids = workspaceMembers.filter(m => noteText.includes(`@${m.name.replace(/\s+/g, '')}`)).map(m => m._id);
-                                                onAddNote?.(noteText.trim(), ids);
-                                                setNoteText('');
-                                            }
-                                        }
-                                    }}
-                                    options={workspaceMembers.map(m => ({ value: m.name.replace(/\s+/g, ''), label: m.name, key: m._id }))}
-                                />
-                                <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 8, borderTop: '1px solid #f1f3f4', paddingTop: 8 }}>
-                                    <button
-                                        disabled={!noteText.trim()}
-                                        onClick={() => {
-                                            if (noteText.trim()) {
-                                                const ids = workspaceMembers.filter(m => noteText.includes(`@${m.name.replace(/\s+/g, '')}`)).map(m => m._id);
-                                                onAddNote?.(noteText.trim(), ids);
-                                                setNoteText('');
-                                            }
-                                        }}
-                                        style={{
-                                            height: 32, padding: '0 20px', borderRadius: 16,
-                                            border: 'none',
-                                            background: noteText.trim() ? '#1a73e8' : '#e8eaed',
-                                            color: noteText.trim() ? '#fff' : '#9aa0a6',
-                                            fontSize: 12, fontWeight: 500, cursor: noteText.trim() ? 'pointer' : 'default',
-                                            fontFamily: "'Google Sans', sans-serif",
-                                            transition: 'all 0.15s',
-                                        }}
-                                    >Gửi ghi chú</button>
+                        {/* ── 4. Hồ sơ & Ghi chú CRM ── */}
+                        <Section title="Hồ sơ & Ghi chú CRM" defaultOpen={false}>
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                                {/* Stage */}
+                                <div>
+                                    <div style={{ fontSize: 11, fontWeight: 700, color: '#72808e', marginBottom: 6, textTransform: 'uppercase' }}>Giai đoạn Lead</div>
+                                    <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
+                                        {LEAD_STAGES.map(st => (
+                                            <button
+                                                key={st.key}
+                                                onClick={() => onUpdateMetadata?.({ leadStage: st.key })}
+                                                style={{
+                                                    padding: '3px 8px', borderRadius: 12, fontSize: 11, fontWeight: 600,
+                                                    border: conversationMetadata?.leadStage === st.key ? `1.5px solid ${st.color}` : '1px solid #e2e8f0',
+                                                    background: conversationMetadata?.leadStage === st.key ? st.bg : '#fff',
+                                                    color: conversationMetadata?.leadStage === st.key ? st.color : '#64748b',
+                                                    cursor: 'pointer',
+                                                }}
+                                            >
+                                                {st.icon} {st.label}
+                                            </button>
+                                        ))}
+                                    </div>
                                 </div>
-                            </div>
-                        </Section>
 
-                        {/* ── System Info ── */}
-                        <Section title="Thông tin hệ thống" icon={<MonitorSmartphone size={15} />} defaultOpen={false}>
-                            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                                {lastPageUrl && <InfoRow icon={<Globe size={16} color="#34a853" />} iconBg="#e6f4ea" label="Trang hiện tại" value={lastPageUrl} isLink />}
-                                {locationInfo && <InfoRow icon={<MapPin size={16} color="#ea4335" />} iconBg="#fce8e6" label="Vị trí" value={`${locationInfo.city || ''}, ${locationInfo.country || ''}`} />}
-                                <InfoRow icon={<MessageCircle size={16} color="#7c4dff" />} iconBg="#f3e8fd" label="Tổng hội thoại" value={String(visitor.totalConversations || 0)} />
-                                <InfoRow icon={<Hash size={16} color="#5f6368" />} iconBg="#f1f3f4" label="Visitor ID" value={visitor.visitorId.slice(0, 16) + '...'} copyable />
-                                <InfoRow icon={<Clock size={16} color="#e37400" />} iconBg="#fef7e0" label="Lần đầu truy cập" value={new Date(visitor.firstSeenAt).toLocaleDateString('vi-VN')} />
+                                {/* Tags */}
+                                <div>
+                                    <div style={{ fontSize: 11, fontWeight: 700, color: '#72808e', marginBottom: 6, textTransform: 'uppercase' }}>Thẻ phân loại</div>
+                                    {conversationTags.length > 0 && (
+                                        <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', marginBottom: 6 }}>
+                                            {conversationTags.map(t => (
+                                                <Tag key={t} closable onClose={() => onRemoveTag?.(t)} style={{ borderRadius: 10, margin: 0, fontSize: 11 }}>
+                                                    {t}
+                                                </Tag>
+                                            ))}
+                                        </div>
+                                    )}
+                                    <Select
+                                        size="small"
+                                        mode="tags"
+                                        placeholder="+ Gắn tag..."
+                                        style={{ width: '100%' }}
+                                        value={[]}
+                                        onChange={(vals: string[]) => {
+                                            const newTag = vals[vals.length - 1];
+                                            if (newTag && !conversationTags.includes(newTag)) onAddTag?.(newTag.trim());
+                                        }}
+                                        options={workspaceTags.filter(t => !conversationTags.includes(t)).map(t => ({ label: t, value: t }))}
+                                        tokenSeparators={[',']}
+                                    />
+                                </div>
+
+                                {/* Contact Details */}
+                                <div>
+                                    <div style={{ fontSize: 11, fontWeight: 700, color: '#72808e', marginBottom: 6, textTransform: 'uppercase' }}>Chi tiết liên hệ</div>
+                                    <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                                        {visitor.phone && <InfoRow icon={<Phone size={14} color="#0068ff" />} iconBg="#e5efff" label="Số điện thoại" value={visitor.phone} copyable />}
+                                        {visitor.email && <InfoRow icon={<Mail size={14} color="#ea4335" />} iconBg="#fce8e6" label="Email" value={visitor.email} copyable />}
+                                        {visitor.attributes?.notes && (
+                                            <div style={{ padding: '8px 10px', borderRadius: 6, background: '#fef7e0', border: '1px solid #fdd663', fontSize: 12, color: '#3c4043' }}>
+                                                {visitor.attributes.notes}
+                                            </div>
+                                        )}
+                                    </div>
+                                </div>
+
+                                {/* Internal Note Input */}
+                                <div>
+                                    <div style={{ fontSize: 11, fontWeight: 700, color: '#72808e', marginBottom: 4, textTransform: 'uppercase' }}>Ghi chú nội bộ</div>
+                                    <Input.TextArea
+                                        rows={2}
+                                        placeholder="Viết ghi chú (chỉ nội bộ xem)..."
+                                        value={noteText}
+                                        onChange={e => setNoteText(e.target.value)}
+                                        style={{ borderRadius: 6, fontSize: 12 }}
+                                    />
+                                    <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 6 }}>
+                                        <Button
+                                            size="small"
+                                            disabled={!noteText.trim()}
+                                            onClick={() => {
+                                                if (noteText.trim()) {
+                                                    onAddNote?.(noteText.trim());
+                                                    setNoteText('');
+                                                }
+                                            }}
+                                            style={{ borderRadius: 6, fontSize: 11, background: noteText.trim() ? '#0068ff' : undefined, color: noteText.trim() ? '#fff' : undefined }}
+                                        >
+                                            Lưu ghi chú
+                                        </Button>
+                                    </div>
+                                </div>
                             </div>
                         </Section>
                     </>

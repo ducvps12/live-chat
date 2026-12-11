@@ -16,6 +16,7 @@ import {
     Headphones,
     Inbox,
     LayoutDashboard,
+    ListTodo,
     LogOut,
     Megaphone,
     Menu as MenuIcon,
@@ -38,6 +39,7 @@ import {
 } from 'lucide-react';
 import { useGetMe, useLogout } from '../../domains/auth/auth.hooks';
 import { useTotalUnreadCount } from '../../domains/conversation';
+import { useSupportTaskStats } from '../../features/support-task/support-task.hooks';
 import { useMyWorkspaces } from '../../domains/workspace/workspace.hooks';
 import { signalRadarAPI } from '../../services/signal-radar.service';
 
@@ -99,6 +101,8 @@ export default function AppLayout({ children, hideHeader = false, hideMobileNav 
     const user = meData?.data?.user;
     const workspaces = (wsData?.data || []) as unknown as WorkspaceSummary[];
     const unreadCount = unreadData?.totalUnread || 0;
+    const { data: taskStats } = useSupportTaskStats(workspaceId || '');
+    const openTaskCount = taskStats?.todo || 0;
     const currentWorkspace = workspaces.find((workspace) => getWorkspaceSummaryId(workspace) === workspaceId);
     const currentPath = router.asPath.split('?')[0];
     const currentMembership = currentWorkspace?.members?.find((member) => member.userId === user?.id);
@@ -149,6 +153,7 @@ export default function AppLayout({ children, hideHeader = false, hideMobileNav 
                     items: [
                         { key: `/workspace/${workspaceId}`, label: 'Tổng quan', href: `/workspace/${workspaceId}`, icon: LayoutDashboard },
                         { key: `/workspace/${workspaceId}/inbox`, label: 'Inbox CSKH', href: `/workspace/${workspaceId}/inbox`, icon: Inbox, badge: unreadCount },
+                        { key: `/workspace/${workspaceId}/tasks`, label: 'Việc cần xử lý', href: `/workspace/${workspaceId}/tasks`, icon: ListTodo, badge: openTaskCount > 0 ? openTaskCount : undefined },
                         { key: `/workspace/${workspaceId}/contacts`, label: 'Khách hàng 360', href: `/workspace/${workspaceId}/contacts`, icon: Users },
                         { key: `/workspace/${workspaceId}/macros`, label: 'Mẫu trả lời', href: `/workspace/${workspaceId}/macros`, icon: Zap },
                     ],
@@ -170,6 +175,7 @@ export default function AppLayout({ children, hideHeader = false, hideMobileNav 
                 items: [
                     { key: `/workspace/${workspaceId}`, label: 'Tổng quan', href: `/workspace/${workspaceId}`, icon: LayoutDashboard },
                     { key: `/workspace/${workspaceId}/inbox`, label: 'Inbox CSKH', href: `/workspace/${workspaceId}/inbox`, icon: Inbox, badge: unreadCount },
+                        { key: `/workspace/${workspaceId}/tasks`, label: 'Việc cần xử lý', href: `/workspace/${workspaceId}/tasks`, icon: ListTodo, badge: openTaskCount > 0 ? openTaskCount : undefined },
                     { key: `/workspace/${workspaceId}/contacts`, label: 'Khách hàng 360', href: `/workspace/${workspaceId}/contacts`, icon: Users },
                     { key: `/workspace/${workspaceId}/leads`, label: 'Leads', href: `/workspace/${workspaceId}/leads`, icon: Target },
                     { key: `/workspace/${workspaceId}/analytics`, label: 'Báo cáo', href: `/workspace/${workspaceId}/analytics`, icon: BarChart3 },
@@ -207,7 +213,7 @@ export default function AppLayout({ children, hideHeader = false, hideMobileNav 
                 ],
             },
         ];
-    }, [workspaceId, unreadCount, user?.role, showWorkspaceRadar]);
+    }, [workspaceId, unreadCount, openTaskCount, user?.role, showWorkspaceRadar]);
 
     const mobileBottomItems = useMemo<NavItem[]>(() => {
         if (!workspaceId) {

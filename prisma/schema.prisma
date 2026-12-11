@@ -52,6 +52,7 @@ model User {
   apiProjects         ApiProject[]
   automationWorkflows AutomationWorkflow[]
   signalMonitors      SignalMonitor[]
+  assignedTasks       SupportTask[]       @relation("AssignedTasks")
 
   @@index([role])
   @@index([isActive])
@@ -103,6 +104,7 @@ model Workspace {
   zaloContacts     ZaloContact[]
   zaloMessages     ZaloMessage[]
   fbPages          FBPage[]
+  telegramBots     TelegramBot[]
   externalSessions ExternalSession[]
   knowledgeEntries KnowledgeEntry[]
   campaigns        Campaign[]
@@ -127,6 +129,7 @@ model Workspace {
   signalMonitors   SignalMonitor[]
   signalSnapshots  SignalSnapshot[]
   signalAlertSetting SignalAlertSetting?
+  supportTasks       SupportTask[]
 
   @@index([ownerId])
   @@index([isActive, createdAt])
@@ -426,6 +429,7 @@ model Conversation {
   workspace  Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
   widget     Widget    @relation(fields: [widgetId], references: [id], onDelete: Cascade)
   messages   Message[]
+  supportTasks SupportTask[]
 
   @@index([visitorId, widgetId, status])
   @@index([workspaceId, status, lastMessageAt])
@@ -585,6 +589,30 @@ model FBPage {
   workspace        Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
 
   @@unique([pageId, workspaceId])
+}
+
+
+// ═══════════════════════════════════════════════
+// TELEGRAM
+// ═══════════════════════════════════════════════
+
+model TelegramBot {
+  id            String    @id @default(cuid())
+  workspaceId   String
+  botToken      String    @db.Text
+  botUsername   String    @default("")
+  botName       String    @default("")
+  botId         String    @default("")
+  status        String    @default("active") // active | disconnected | error
+  webhookSecret String?   @db.VarChar(128)
+  lastActiveAt  DateTime  @default(now())
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  workspace     Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId, status])
+  @@index([botUsername])
 }
 
 // ═══════════════════════════════════════════════
@@ -831,6 +859,7 @@ model Lead {
   notes             Json      @default("[]") // [{ text, createdAt, createdBy }]
   zaloUserId        String    @default("")
   fbUserId          String    @default("")
+  telegramUserId    String    @default("")
   lastContactedAt   DateTime?
   conversationCount Int       @default(0)
   createdAt         DateTime  @default(now())
@@ -845,6 +874,7 @@ model Lead {
   @@index([workspaceId, source])
   @@index([workspaceId, createdAt])
   @@index([workspaceId, zaloUserId])
+  @@index([workspaceId, telegramUserId])
   @@index([workspaceId, marketingConsent, email])
 }
 
@@ -1057,3 +1087,40 @@ model BusinessHours {
   workspace      Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
 }
 
+
+
+// ═══════════════════════════════════════════════
+// SUPPORT TASKS / JIRA-LIKE ACTION ITEMS
+// ═══════════════════════════════════════════════
+
+model SupportTask {
+  id              String    @id @default(cuid())
+  workspaceId     String
+  conversationId  String?
+  leadId          String?
+  title           String    @db.VarChar(255)
+  description     String?   @db.Text
+  customerName    String    @default("")
+  channel         String    @default("website") // zalo | facebook | telegram | website
+  category        String    @default("general") // technical | sales | billing | inquiry | complaint
+  priority        String    @default("medium")  // urgent | high | medium | low
+  status          String    @default("todo")    // todo | in_progress | resolved | cancelled
+  suggestedAction String?   @db.Text
+  assignedToId    String?
+  createdByType   String    @default("ai")      // ai | manual | system
+  createdById     String?
+  resolvedAt      DateTime?
+  dueAt           DateTime?
+  metadata        Json      @default("{}")
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  workspace       Workspace     @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  conversation    Conversation? @relation(fields: [conversationId], references: [id], onDelete: SetNull)
+  assignedTo      User?         @relation("AssignedTasks", fields: [assignedToId], references: [id], onDelete: SetNull)
+
+  @@index([workspaceId, status, priority])
+  @@index([workspaceId, conversationId])
+  @@index([workspaceId, createdAt])
+  @@index([assignedToId, status])
+}
